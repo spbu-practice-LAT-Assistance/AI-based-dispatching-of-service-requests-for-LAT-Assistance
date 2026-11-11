@@ -1,0 +1,48 @@
+{
+  "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+  "external_id": "EXT-2026-9812",
+  "status": "assigned",
+  "priority": "critical",
+  "source_channel": "phone",
+  "raw_text": "Здравствуйте! Срочно нужен эвакуатор! Заглох прямо на КАД перед съездом на Культуры, машина Toyota Camry, колесо вроде заблокировано, аварийка включена, стою во втором ряду, очень страшно!",
+  "parsed_data": {
+    "city": "Санкт-Петербург",
+    "vehicle_brand": "Toyota",
+    "vehicle_model": "Camry",
+    "issue_type": "towing",
+    "issue_details": "Заглох прямо на КАД перед съездом на Культуры, машина Toyota Camry, колесо вроде заблокировано",
+    "urgency_level": "urgent",
+    "additional_services": [
+      "emergency_hazard_lights",
+      "highway_patrol_alert"
+    ]
+  },
+  "ai_confidence_score": 0.94,
+  "client_name": "Иванов Алексей Петрович",
+  "client_phone": "+79111234567",
+  "vehicle_brand": "Toyota",
+  "vehicle_model": "Camry",
+  "vehicle_year": 2019,
+  "vehicle_license_plate": "О777ОО78",
+  "issue_type": "towing",
+  "issue_description": "Заглох прямо на КАД перед съездом на Культуры, колесо заблокировано",
+  "location_lat": 60.0524,
+  "location_lon": 30.3712,
+  "location_address": "Санкт-Петербург, КАД, 118-й км внешняя сторона, съезд на пр. Культуры",
+  "assigned_contractor_id": "7f13b290-7c22-48e3-a1df-992288334455",
+  "contractor_details": {
+    "company_name": "ЛАТ Партнёр Север",
+    "driver_name": "Сергеев Михаил Иванович",
+    "driver_phone": "+79215556677",
+    "vehicle_info": "Эвакуатор ГАЗон Next (сдвижная платформа, подкатные тележки)",
+    "vehicle_plate": "Е555КХ198",
+    "current_distance_km": 4.8,
+    "rating": 4.92
+  },
+  "sla_deadline": "2026-11-10T20:30:00+03:00",
+  "estimated_arrival_minutes": 22,
+  "created_at": "2026-11-10T19:45:12+03:00",
+  "updated_at": "2026-11-10T19:46:05+03:00",
+  "resolved_at": null,
+  "operator_notes": "Автоматическое назначение CatBoost: наилучший скоринг по критериям расстояния (4.8 км) и оснащения тележками для заблокированного колеса. Водитель подтвердил принятие заявки."
+}

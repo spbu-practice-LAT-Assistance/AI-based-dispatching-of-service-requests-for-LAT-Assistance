@@ -1,0 +1,17 @@
+__pycache__
+*.pyc
+.venv
+venv
+.pixi
+.env
+.env.*
+.git
+.gitignore
+*.md
+*.pdf
+*.txt
+docker-compose*.yml
+monitoring/
+mock_data/
+pgdata/
+grafana_data/
