@@ -1,0 +1,118 @@
+[
+  {
+    "step": 1,
+    "event": "Создание обращения через телефонный звонок",
+    "timestamp": "2026-11-10T19:45:12+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "new",
+      "priority": "critical",
+      "source_channel": "phone",
+      "raw_text": "Здравствуйте! Срочно нужен эвакуатор! Заглох прямо на КАД перед съездом на Культуры, машина Toyota Camry, колесо вроде заблокировано, аварийка включена, стою во втором ряду, очень страшно!",
+      "client_name": "Иванов Алексей Петрович",
+      "client_phone": "+79111234567",
+      "parsed_data": null,
+      "ai_confidence_score": null,
+      "assigned_contractor_id": null
+    }
+  },
+  {
+    "step": 2,
+    "event": "Отправка текста в асинхронную очередь на NLP-обработку (GigaChat)",
+    "timestamp": "2026-11-10T19:45:13+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "parsing",
+      "priority": "critical",
+      "source_channel": "phone",
+      "raw_text": "Здравствуйте! Срочно нужен эвакуатор! Заглох прямо на КАД перед съездом на Культуры, машина Toyota Camry, колесо вроде заблокировано, аварийка включена, стою во втором ряду, очень страшно!",
+      "client_name": "Иванов Алексей Петрович",
+      "client_phone": "+79111234567",
+      "parsed_data": null,
+      "ai_confidence_score": null,
+      "assigned_contractor_id": null
+    }
+  },
+  {
+    "step": 3,
+    "event": "NLP-модель извлекла сущности (город, марка, проблема, заблокированное колесо)",
+    "timestamp": "2026-11-10T19:45:15+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "parsed",
+      "priority": "critical",
+      "source_channel": "phone",
+      "vehicle_brand": "Toyota",
+      "vehicle_model": "Camry",
+      "issue_type": "towing",
+      "location_address": "Санкт-Петербург, КАД, 118-й км внешняя сторона, съезд на пр. Культуры",
+      "location_lat": 60.0524,
+      "location_lon": 30.3712,
+      "parsed_data": {
+        "city": "Санкт-Петербург",
+        "vehicle_brand": "Toyota",
+        "vehicle_model": "Camry",
+        "issue_type": "towing",
+        "issue_details": "Заглох на КАД, съезд на Культуры, заблокировано колесо",
+        "urgency_level": "urgent"
+      },
+      "ai_confidence_score": 0.94,
+      "assigned_contractor_id": null
+    }
+  },
+  {
+    "step": 4,
+    "event": "Запуск алгоритма подбора исполнителя (CatBoost + матрица расстояний OSRM)",
+    "timestamp": "2026-11-10T19:45:18+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "dispatching",
+      "priority": "critical",
+      "source_channel": "phone",
+      "vehicle_brand": "Toyota",
+      "vehicle_model": "Camry",
+      "assigned_contractor_id": null,
+      "operator_notes": "Поиск свободных эвакуаторов с подкатными тележками в радиусе 15 км"
+    }
+  },
+  {
+    "step": 5,
+    "event": "Подрядчик выбран и подтвердил выезд, рассчитано время прибытия (ETA)",
+    "timestamp": "2026-11-10T19:45:45+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "assigned",
+      "priority": "critical",
+      "assigned_contractor_id": "7f13b290-7c22-48e3-a1df-992288334455",
+      "estimated_arrival_minutes": 22,
+      "sla_deadline": "2026-11-10T20:30:00+03:00",
+      "operator_notes": "Назначен подрядчик: ЛАТ Партнёр Север. Водитель Сергеев М.И. выехал."
+    }
+  },
+  {
+    "step": 6,
+    "event": "Эвакуатор прибыл на место, выполняет погрузку автомобиля на платформу",
+    "timestamp": "2026-11-10T20:06:10+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "in_progress",
+      "priority": "critical",
+      "assigned_contractor_id": "7f13b290-7c22-48e3-a1df-992288334455",
+      "estimated_arrival_minutes": 0,
+      "operator_notes": "Экипаж на месте, автомобиль погружен с использованием подкатных тележек, транспортировка в СТО"
+    }
+  },
+  {
+    "step": 7,
+    "event": "Автомобиль доставлен в дилерский центр, акт подписан клиентом",
+    "timestamp": "2026-11-10T20:48:30+03:00",
+    "request": {
+      "id": "e4b2d1c0-5a34-4b67-9c88-123456789abc",
+      "status": "completed",
+      "priority": "critical",
+      "assigned_contractor_id": "7f13b290-7c22-48e3-a1df-992288334455",
+      "resolved_at": "2026-11-10T20:48:30+03:00",
+      "operator_notes": "Заявка успешно закрыта. Доставка в СТО Тойота Центр Север выполнена без замечаний."
+    }
+  }
+]
