@@ -19,6 +19,8 @@ class RequestStatusEnum(str, Enum):
     COMPLETED = "completed"
     CANCELLED = "cancelled"
     ESCALATED = "escalated"
+    NEEDS_CLARIFICATION = "needs_clarification"
+    PROCESSING_ERROR = "processing_error"
 
 
 class PriorityEnum(str, Enum):

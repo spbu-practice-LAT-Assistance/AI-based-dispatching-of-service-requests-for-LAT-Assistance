@@ -3,9 +3,9 @@ from logging.config import fileConfig
 
 from alembic import context
 
+import models  # noqa: F401 — регистрация моделей в metadata
 from config import settings
 from database import Base, engine
-from models import ServiceRequest  # noqa: F401 — регистрация таблицы в metadata
 
 fileConfig(context.config.config_file_name, disable_existing_loggers=False)
 
