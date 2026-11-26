@@ -1,11 +1,11 @@
 services:
   postgres:
     image: postgres:16-alpine
-    container_name: lat_postgres
+    command: ["postgres", "-c", "log_error_verbosity=terse", "-c", "log_parameter_max_length=0"]
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LAT_ENV_FILE:-.env}
     ports:
-      - "5432:5432"
+      - "${POSTGRES_PORT:-5432}:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
     healthcheck:
@@ -18,10 +18,9 @@ services:
 
   redis:
     image: redis:7-alpine
-    container_name: lat_redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     healthcheck:
       test: ["CMD", "redis-cli", "ping"]
       interval: 10s
@@ -34,14 +33,19 @@ services:
     build:
       context: ./app
       dockerfile: Dockerfile
-    container_name: lat_app
     restart: unless-stopped
-    env_file: .env
+    env_file: ${LAT_ENV_FILE:-.env}
     ports:
-      - "8000:8000"
+      - "${APP_PORT:-8000}:8000"
     volumes:
       - ./app:/app
       - /app/.pixi
+    healthcheck:
+      test: ["CMD", "/app/.pixi/envs/default/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=6).close()"]
+      interval: 10s
+      timeout: 7s
+      retries: 5
+      start_period: 10s
     depends_on:
       postgres:
         condition: service_healthy
@@ -51,11 +55,11 @@ services:
       - lat_network
 
   prometheus:
-    image: prom/prometheus:latest
-    container_name: lat_prometheus
+    # Prometheus 3.16.0
+    image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
     restart: unless-stopped
     ports:
-      - "9090:9090"
+      - "${PROMETHEUS_PORT:-9090}:9090"
     volumes:
       - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
     depends_on:
@@ -64,14 +68,14 @@ services:
       - lat_network
 
   grafana:
-    image: grafana/grafana:latest
-    container_name: lat_grafana
+    # Grafana 13.3.2
+    image: grafana/grafana@sha256:81556409ba48b2b922e0adb69a2511337d8ba7578f11962eefa6149a2d815101
     restart: unless-stopped
     ports:
-      - "3000:3000"
+      - "${GRAFANA_PORT:-3000}:3000"
     environment:
       - GF_SECURITY_ADMIN_USER=admin
-      - GF_SECURITY_ADMIN_PASSWORD=admin
+      - GF_SECURITY_ADMIN_PASSWORD=${GRAFANA_ADMIN_PASSWORD:-admin}
     volumes:
       - grafana_data:/var/lib/grafana
       - ./monitoring/grafana/provisioning:/etc/grafana/provisioning:ro

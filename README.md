@@ -6,7 +6,7 @@
 
 ## 🏗 Архитектура и стек технологий
 
-Система построена на основе микросервисной архитектуры с фокусом на автономность, импортонезависимость и работу в контуре заказчика:
+Демонстрационный MVP развивается как модульный монолит на FastAPI с общей PostgreSQL.
 
 | Компонент | Технология | Назначение |
 |---|---|---|
@@ -28,12 +28,19 @@
 
 ### 1. Клонирование и настройка переменных
 ```bash
-cp .env.example .env
+test -f .env || cp .env.example .env
 ```
 
-### 2. Запуск контейнеров
+### 2. Запуск с чистой или уже версионированной БД
+
+Если БД создавалась через `create_all`, сначала сверьте её схему с базовой ревизией по [инструкции перехода на Alembic](docs/module1/infrastructure.md#существующая-база-без-истории-alembic).
+
 ```bash
-docker compose up -d --build
+docker compose config --quiet
+docker compose build app
+docker compose up -d --wait postgres redis
+docker compose run --rm --no-deps app pixi run --locked alembic upgrade head
+docker compose up -d --wait
 ```
 
 Сервисы будут доступны по следующим адресам:
