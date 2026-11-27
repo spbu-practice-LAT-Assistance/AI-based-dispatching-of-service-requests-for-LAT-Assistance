@@ -6,7 +6,7 @@ from enum import Enum
 from typing import Annotated, Self
 
 from pydantic import (
-    BaseModel, ConfigDict, Field, JsonValue, StrictBool, StringConstraints,
+    BaseModel, ConfigDict, Field, JsonValue, StrictBool, StringConstraints, ValidationError,
     field_validator, model_validator,
 )
 
@@ -158,7 +158,7 @@ class ServiceRequestUpdate(_ServiceRequestInput):
 class ServiceRequestResponse(BaseModel):
     """Полная модель заявки для API-ответа."""
 
-    model_config = ConfigDict(from_attributes=True)
+    model_config = ConfigDict(from_attributes=True, hide_input_in_errors=True)
 
     id: uuid.UUID
     external_id: str | None = None
@@ -166,7 +166,9 @@ class ServiceRequestResponse(BaseModel):
     priority: PriorityEnum
     source_channel: SourceChannelEnum
     raw_text: str | None = None
-    parsed_data: dict[str, JsonValue] | None = None
+    parsed_data: dict[str, JsonValue] | None = Field(
+        default=None, description="Прежний результат Mock или публичная проекция NLPResult v1 без evidence.",
+    )
     ai_confidence_score: float | None = None
     client_name: str | None = None
     client_phone: str | None = None
@@ -204,6 +206,21 @@ class ServiceRequestResponse(BaseModel):
     @classmethod
     def public_parsed_data(cls, value: object) -> object:
         if isinstance(value, dict):
+            if {"schema_version", "provider", "input_revision", "fields", "evidence", "ai_confidence_score"} & value.keys():
+                # NLP-схема использует общие типы заявки, поэтому импорт локальный.
+                from schemas.nlp import NLPResult, PRIVATE_NLP_FIELDS
+
+                try:
+                    result = NLPResult.model_validate(value)
+                except ValidationError:
+                    pass
+                else:
+                    public = result.model_dump(mode="json", exclude={"evidence"})
+                    public["fields"] = result.fields.model_dump(
+                        mode="json", exclude=PRIVATE_NLP_FIELDS, exclude_unset=True,
+                    )
+                    return public
+                raise ValueError("Некорректный версионированный результат NLP")
             return ParsedRequestData.model_validate(value).model_dump(exclude_unset=True)
         return value
 
