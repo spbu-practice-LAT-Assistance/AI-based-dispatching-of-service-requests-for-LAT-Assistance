@@ -2,6 +2,7 @@ import asyncio
 import json
 import time
 import uuid
+from collections import Counter
 from contextlib import asynccontextmanager
 from dataclasses import replace
 from unittest import IsolatedAsyncioTestCase, TestCase, skipUnless
@@ -9,7 +10,7 @@ from unittest.mock import AsyncMock, Mock, patch
 
 import httpx
 from pydantic import ValidationError
-from sqlalchemy import select
+from sqlalchemy import delete, func, select
 
 import test_request_processing as fixtures
 from nlp_config import NLPSettings
@@ -629,3 +630,189 @@ class RequestParsePostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertEqual(assigned.status_code, 409)
         self.assertEqual(assigned.json(), {"detail": "request_not_ready"})
         self.assertEqual(await self.snapshot(request_id), before)
+
+    async def remove_http_regression_request(self, request_id):
+        async with self.sessions.begin() as db:
+            await db.execute(delete(fixtures.RequestStatusHistory).where(
+                fixtures.RequestStatusHistory.request_id == request_id,
+            ))
+            await db.execute(delete(fixtures.ServiceRequest).where(fixtures.ServiceRequest.id == request_id))
+
+    async def create_http_regression_request(self, **payload):
+        response = await self.client.post(API, json=payload)
+        self.assertEqual(response.status_code, 201, response.text)
+        body = response.json()
+        request_id = uuid.UUID(body["id"])
+        self.addAsyncCleanup(self.remove_http_regression_request, request_id)
+        self.assertEqual(body["status"], "new")
+        self.assertEqual(body["revision"], 1)
+        self.assertIsNone(body["validated_revision"])
+        return request_id, body
+
+    async def persisted_http_state(self):
+        requests = fixtures.ServiceRequest.__table__
+        history = fixtures.RequestStatusHistory.__table__
+        async with self.sessions() as db:
+            rows = (await db.execute(select(requests).order_by(requests.c.id))).mappings()
+            events = (await db.execute(
+                select(history).order_by(history.c.request_id, history.c.sequence),
+            )).mappings()
+            return {row["id"]: dict(row) for row in rows}, [dict(event) for event in events]
+
+    async def checked_stats_summary(self):
+        response = await self.client.get(f"{API}/stats/summary")
+        self.assertEqual(response.status_code, 200, response.text)
+        stats = response.json()
+        self.assertIs(type(stats["total_requests"]), int)
+        for key in ("by_status", "by_priority"):
+            self.assertIsInstance(stats[key], dict)
+            for count in stats[key].values():
+                self.assertIs(type(count), int)
+                self.assertGreater(count, 0)
+            self.assertEqual(sum(stats[key].values()), stats["total_requests"])
+        requests = fixtures.ServiceRequest.__table__
+        async with self.sessions() as db:
+            total = await db.scalar(select(func.count()).select_from(requests))
+            statuses = await db.execute(select(requests.c.status, func.count()).group_by(requests.c.status))
+            priorities = await db.execute(select(requests.c.priority, func.count()).group_by(requests.c.priority))
+            self.assertEqual(stats, {
+                "total_requests": total,
+                "by_status": {status.value: count for status, count in statuses},
+                "by_priority": {priority.value: count for priority, count in priorities},
+            })
+        return stats
+
+    async def test_stats_summary_matches_persisted_requests(self):
+        initial = await self.checked_stats_summary()
+        cancel_id, _ = await self.create_http_regression_request(**ready_fields(priority="high"))
+        parsed_id, _ = await self.create_http_regression_request(**ready_fields(priority="medium"))
+        incomplete = ready_fields(priority="high")
+        del incomplete["destination_address"]
+        incomplete_id, _ = await self.create_http_regression_request(**incomplete)
+        self.assertEqual((await self.parse(parsed_id))["status"], "parsed")
+        self.assertEqual((await self.parse(incomplete_id))["status"], "needs_clarification")
+
+        expected_priorities = dict(Counter(initial["by_priority"]) + Counter({"high": 2, "medium": 1}))
+        before = await self.checked_stats_summary()
+        self.assertEqual(before, {
+            "total_requests": initial["total_requests"] + 3,
+            "by_status": dict(Counter(initial["by_status"]) + Counter(("new", "parsed", "needs_clarification"))),
+            "by_priority": expected_priorities,
+        })
+
+        cancelled = await self.client.delete(f"{API}/{cancel_id}")
+        self.assertEqual(cancelled.status_code, 200, cancelled.text)
+        self.assertEqual(cancelled.json()["id"], str(cancel_id))
+        self.assertEqual(cancelled.json()["status"], "cancelled")
+        self.assertEqual(await self.checked_stats_summary(), {
+            "total_requests": before["total_requests"],
+            "by_status": dict(Counter(initial["by_status"]) + Counter(("cancelled", "parsed", "needs_clarification"))),
+            "by_priority": expected_priorities,
+        })
+        rows, events = await self.persisted_http_state()
+        row = rows[cancel_id]
+        self.assertEqual(row["status"], fixtures.RequestStatus.CANCELLED)
+        self.assertEqual(row["priority"].value, "high")
+        history = [event for event in events if event["request_id"] == cancel_id]
+        self.assertEqual(len(history), 2)
+        self.assertEqual(
+            [(e["sequence"], e["from_status"], e["to_status"], e["reason_code"], e["revision"]) for e in history],
+            [(1, None, "new", "request_created", 1), (2, "new", "cancelled", "request_cancelled", 1)],
+        )
+
+    async def test_duplicate_external_id_returns_conflict_without_mutation(self):
+        external_id = f"ms184b-{uuid.uuid4()}"
+        payload = ready_fields(external_id=external_id)
+        request_id, created = await self.create_http_regression_request(**payload)
+        self.assertEqual(created["external_id"], external_id)
+        public = await self.get(request_id)
+        rows, events = await self.persisted_http_state()
+        self.assertEqual([row["id"] for row in rows.values() if row["external_id"] == external_id], [request_id])
+        self.assertEqual(rows[request_id]["destination_address"], payload["destination_address"])
+        history = [event for event in events if event["request_id"] == request_id]
+        self.assertEqual(len(history), 1)
+        self.assertEqual(
+            (history[0]["sequence"], history[0]["from_status"], history[0]["to_status"],
+             history[0]["reason_code"], history[0]["revision"], history[0]["actor_type"]),
+            (1, None, "new", "request_created", 1, "system"),
+        )
+
+        duplicate = await self.client.post(API, json={**payload, "destination_address": "Учебный бокс Север"})
+        self.assertEqual(duplicate.status_code, 409, duplicate.text)
+        self.assertEqual(duplicate.json(), {"detail": "external_id_conflict"})
+        self.assertEqual(await self.persisted_http_state(), (rows, events))
+        self.assertEqual(await self.get(request_id), public)
+
+    async def test_invalid_create_returns_422_without_persistence(self):
+        await self.create_http_regression_request(**ready_fields())
+        before = await self.persisted_http_state()
+        stats = await self.checked_stats_summary()
+
+        invalid = await self.client.post(API, json={"source_channel": "api"})
+        self.assertEqual(invalid.status_code, 422, invalid.text)
+        detail = invalid.json()["detail"]
+        self.assertIsInstance(detail, list)
+        self.assertTrue(detail)
+        for diagnostic in detail:
+            self.assertIsInstance(diagnostic, dict)
+            self.assertEqual(set(diagnostic), {"type", "loc", "msg"})
+            self.assertIsInstance(diagnostic["type"], str)
+            self.assertIsInstance(diagnostic["loc"], list)
+            self.assertIsInstance(diagnostic["msg"], str)
+        self.assertEqual(await self.persisted_http_state(), before)
+        self.assertEqual(await self.checked_stats_summary(), stats)
+
+    async def test_stale_revision_patch_returns_conflict_without_mutation(self):
+        payload = ready_fields()
+        destination = payload.pop("destination_address")
+        request_id, created = await self.create_http_regression_request(**payload)
+        incomplete = await self.parse(request_id)
+        old_revision = incomplete["revision"]
+        self.assertEqual(old_revision, created["revision"])
+        self.assertEqual(incomplete["status"], "needs_clarification")
+        self.assertEqual(incomplete["validated_revision"], old_revision)
+        self.assertEqual(incomplete["missing_fields"], ["destination_location"])
+        self.assertEqual(incomplete["blocking_reasons"], [{
+            "code": "missing_field", "paths": ["destination_address", "destination_lat", "destination_lon"],
+        }])
+
+        path = f"{API}/{request_id}"
+        patched = await self.client.patch(path, json={
+            "expected_revision": old_revision, "destination_address": destination,
+        })
+        self.assertEqual(patched.status_code, 200, patched.text)
+        updated = patched.json()
+        self.assertEqual(updated["status"], "new")
+        self.assertEqual(updated["revision"], old_revision + 1)
+        self.assertEqual(updated["destination_address"], destination)
+        for key in ("validated_revision", "parsed_data", "missing_fields", "blocking_reasons"):
+            self.assertIsNone(updated[key], key)
+
+        parsed = await self.parse(request_id)
+        revision = updated["revision"]
+        self.assertEqual(parsed["status"], "parsed")
+        self.assertEqual(parsed["revision"], revision)
+        self.assertEqual(parsed["validated_revision"], revision)
+        self.assertEqual(parsed["missing_fields"], [])
+        self.assertEqual(parsed["blocking_reasons"], [])
+        public = await self.get(request_id)
+        self.assertEqual(public, parsed)
+        rows, events = await self.persisted_http_state()
+        row = rows[request_id]
+        self.assertEqual(row["parsed_data"], stored(revision=revision, ready=True))
+        self.assertIsNone(row["assigned_contractor_id"])
+        history = [event for event in events if event["request_id"] == request_id]
+        self.assertEqual(
+            [(e["sequence"], e["revision"], e["reason_code"]) for e in history],
+            [(1, old_revision, "request_created"), (2, old_revision, "processing_started"),
+             (3, old_revision, "clarification_required"), (4, revision, "input_updated"),
+             (5, revision, "processing_started"), (6, revision, "validation_passed")],
+        )
+
+        stale = await self.client.patch(path, json={
+            "expected_revision": old_revision, "destination_address": "Учебный бокс Север",
+        })
+        self.assertEqual(stale.status_code, 409, stale.text)
+        self.assertEqual(stale.json(), {"detail": "revision_conflict"})
+        self.assertEqual(await self.get(request_id), public)
+        self.assertEqual(await self.persisted_http_state(), (rows, events))
