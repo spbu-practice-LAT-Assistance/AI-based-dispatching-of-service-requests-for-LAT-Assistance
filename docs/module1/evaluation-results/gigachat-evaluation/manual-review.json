@@ -1,0 +1,649 @@
+[
+  {
+    "case_id": "m1-002",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Столкновение, машина не поедет своим ходом",
+    "actual_value": null,
+    "reference_quotes": [
+      "после столкновения своим ходом не поеду"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-002",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "К машине можно свободно подъехать"
+    ],
+    "actual_evidence": "К машине можно свободно подъехать",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-002",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Колёса крутятся без помех"
+    ],
+    "actual_evidence": "Колёса крутятся без помех",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-002",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Заберите на эвакуаторе"
+    ],
+    "actual_evidence": "Заберите на эвакуаторе",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "После хлопка под капотом появился дым",
+    "actual_value": null,
+    "reference_quotes": [
+      "После хлопка под капотом появился дым"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": "Тверь",
+    "actual_value": "Тверь",
+    "reference_quotes": [
+      "по городу Твери"
+    ],
+    "actual_evidence": "по городу Твери",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "На подъезде ограничений нет"
+    ],
+    "actual_evidence": "На подъезде ограничений нет",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "колёса не заблокированы"
+    ],
+    "actual_evidence": "колёса не заблокированы",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "организовать перевозку легкового автомобиля на эвакуаторе",
+      "Прошу организовать перевозку легкового автомобиля на эвакуаторе"
+    ],
+    "actual_evidence": "организовать перевозку легкового автомобиля на эвакуаторе",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-003",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_category",
+    "expected_value": "passenger_car",
+    "actual_value": "легковой автомобиль",
+    "reference_quotes": [
+      "легкового автомобиля"
+    ],
+    "actual_evidence": "перевозку легкового автомобиля",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "execution_conditions.details",
+    "expected_value": null,
+    "actual_value": "пожалуста",
+    "reference_quotes": [],
+    "actual_evidence": "увезите пжлст",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": "Санкт-Петербург",
+    "actual_value": "СПБ",
+    "reference_quotes": [
+      "Я в СПБ"
+    ],
+    "actual_evidence": "Я в СПБ",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.details",
+    "expected_value": null,
+    "actual_value": "пожалуста",
+    "reference_quotes": [],
+    "actual_evidence": "увезите пжлст",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "машинку на эвакуатор, увезите пжлст"
+    ],
+    "actual_evidence": "машинку на эвакуатор, увезите пжлст",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_category",
+    "expected_value": null,
+    "actual_value": "легковой автомобиль",
+    "reference_quotes": [],
+    "actual_evidence": "это шкода octavia 2017 года выпуска",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_model",
+    "expected_value": "Octavia",
+    "actual_value": "octavia",
+    "reference_quotes": [
+      "шкода octavia"
+    ],
+    "actual_evidence": "это шкода octavia 2017 года выпуска",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-005",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_year",
+    "expected_value": 2017,
+    "actual_value": 2017,
+    "reference_quotes": [
+      "2017 года выпуска"
+    ],
+    "actual_evidence": "это шкода octavia 2017 года выпуска",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-007",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Двигатель заглох на ходу",
+    "actual_value": null,
+    "reference_quotes": [
+      "Двигатель заглох на ходу"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-007",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Въезд свободный"
+    ],
+    "actual_evidence": "Въезд свободный",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-007",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Закажите эвакуатор"
+    ],
+    "actual_evidence": "Закажите эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-007",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_category",
+    "expected_value": "motorcycle",
+    "actual_value": "мотоцикл",
+    "reference_quotes": [
+      "для мотоцикла"
+    ],
+    "actual_evidence": "для мотоцикла",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "execution_conditions.details",
+    "expected_value": null,
+    "actual_value": "погнут диск",
+    "reference_quotes": [],
+    "actual_evidence": "погнут диск",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Погнут диск",
+    "actual_value": null,
+    "reference_quotes": [
+      "погнут диск"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.details",
+    "expected_value": null,
+    "actual_value": "погнут диск",
+    "reference_quotes": [],
+    "actual_evidence": "погнут диск",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Всё равно нужен эвакуатор"
+    ],
+    "actual_evidence": "нужен эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Погнут диск",
+    "actual_value": null,
+    "reference_quotes": [
+      "погнут диск"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-010",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Подъезд свободен"
+    ],
+    "actual_evidence": "Подъезд свободен",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-010",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Оформите эвакуацию"
+    ],
+    "actual_evidence": "Оформите эвакуацию",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-010",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "vehicle_category",
+    "expected_value": "passenger_car",
+    "actual_value": "легковая",
+    "reference_quotes": [
+      "легковушки"
+    ],
+    "actual_evidence": "Оформите эвакуацию легковушки",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-013",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Подъезд открыт"
+    ],
+    "actual_evidence": "Подъезд открыт",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-013",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Блокировки колёс нет"
+    ],
+    "actual_evidence": "Блокировки колёс нет",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-013",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Эвакуатор, чтобы перевезти машину целиком"
+    ],
+    "actual_evidence": "Эвакуатор, чтобы перевезти машину целиком",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-016",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Передние и задние колёса  свободны"
+    ],
+    "actual_evidence": "Передние и задние колёса  свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-016",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Машину тащим на эвакуаторе, закажите"
+    ],
+    "actual_evidence": "Машину тащим на эвакуаторе",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-020",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "на шине прокол",
+    "actual_value": null,
+    "reference_quotes": [
+      "на шине прокол"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-020",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": null,
+    "actual_value": "бокс",
+    "reference_quotes": [],
+    "actual_evidence": "до бокса",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-020",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Колёса свободны"
+    ],
+    "actual_evidence": "Колёса свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-020",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Везите эвакуатор"
+    ],
+    "actual_evidence": "Везите эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-023",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "подъезд открытый"
+    ],
+    "actual_evidence": "подъезд открытый",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-023",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": true,
+    "actual_value": true,
+    "reference_quotes": [
+      "колёса заблокированы"
+    ],
+    "actual_evidence": "колёса заблокированы",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-023",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Подтверждаем вывоз машины эвакуатором"
+    ],
+    "actual_evidence": "Подтверждаем вывоз машины эвакуатором",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-024",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": null,
+    "actual_value": "[город из формы]",
+    "reference_quotes": [],
+    "actual_evidence": "Услуга заказана в форме",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-024",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "доступ свободный"
+    ],
+    "actual_evidence": "доступ свободный",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-024",
+    "split": "evaluation",
+    "provider": "gigachat",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "колёса свободны"
+    ],
+    "actual_evidence": "колёса свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  }
+]

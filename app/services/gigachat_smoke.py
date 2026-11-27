@@ -13,7 +13,7 @@ from schemas.nlp import ServiceType
 from services.gigachat import GigaChatNLPAdapter, SMOKE_TEXT
 from services.gigachat_prompt import ISSUE_TYPES
 from services.gigachat_response import GigaChatEvidenceMissing
-from services.nlp import NLPAdapterError, NLPConfigurationError, NLPSensitiveData
+from services.nlp import NLPAdapterError, NLPConfigurationError, NLPInvalidResult, NLPSensitiveData
 from services.nlp_factory import create_nlp_adapter
 from services.nlp_text import minimize_nlp_text, sensitive_nlp_text_category
 
@@ -54,6 +54,8 @@ async def main(*, diagnose: bool = False) -> int:
                 if category := sensitive_nlp_text_category(SMOKE_TEXT):
                     report["input"] = {"stage": "input", "path": "raw_text", "category": category}
                 print(json.dumps(report))
+            if isinstance(exc, NLPInvalidResult) and exc.evidence_match is not None:
+                print(json.dumps(asdict(exc.evidence_match)))
         return 1
     print("provider_result=ok")
     metadata = {
