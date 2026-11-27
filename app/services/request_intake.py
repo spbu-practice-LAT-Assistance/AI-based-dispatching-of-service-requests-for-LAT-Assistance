@@ -1,7 +1,8 @@
 from typing import Any
 
 from models.request import ServiceRequest
-from schemas.request import ParsedRequestData
+from schemas.request import ExecutionConditions, ParsedRequestData
+from services.request_merge import nlp_owned_paths, remove_stale_nlp_fields
 
 
 MOCK_ENRICHMENT_FIELDS = {
@@ -36,7 +37,12 @@ def structured_sources(
         paths = {field: value}
         if field == "execution_conditions":
             if isinstance(value, dict) and value:
-                sources.pop(field, None)
+                parent = sources.pop(field, {})
+                if parent.get("cleared") is True:
+                    # Непереданные поля сохраняют ревизию и входной путь полной очистки.
+                    for key in ExecutionConditions.model_fields:
+                        if key not in value:
+                            sources[f"{field}.{key}"] = parent.copy()
                 paths = {f"{field}.{key}": item for key, item in value.items()}
             else:
                 sources = {key: entry for key, entry in sources.items() if not key.startswith(f"{field}.")}
@@ -65,6 +71,8 @@ def prepare_input_changes(
             if source.get("source") == "operator_confirmed":
                 should_record_structured(merged, merged != existing, source)
                 continue
+            if value and source.get("cleared") is True:
+                merged = {**dict.fromkeys(ExecutionConditions.model_fields), **value}
             supplied_keys = {
                 key: item for key, item in value.items()
                 if should_record_structured(
@@ -87,15 +95,22 @@ def prepare_input_changes(
         if changed:
             changes[field] = value
 
+    sources = structured_sources(sources, supplied, request.revision + 1)
     if "raw_text" in changes:
-        # Старый mock мог записать город в адрес. Учитываем его происхождение
-        # при замене текста, хотя новые разборы это поле не заполняют.
-        for field in (*MOCK_ENRICHMENT_FIELDS, "location_address"):
-            if field not in proposed and sources.get(field, {}).get("source") == "nlp":
-                changes[field] = None
-                sources.pop(field)
+        # Сначала фиксируем переданные поля, включая значения из прежнего NLP,
+        # которые клиент явно указал в том же PATCH.
+        roots = sorted({path.split(".", 1)[0] for path in nlp_owned_paths(sources)})
+        current = {root: getattr(request, root) for root in roots}
+        proposed_values = {root: changes.get(root, value) for root, value in current.items()}
+        remaining, sources, _ = remove_stale_nlp_fields(proposed_values, sources)
+        for root, value in current.items():
+            new_value = remaining.get(root)
+            if new_value != value:
+                changes[root] = new_value
+            else:
+                changes.pop(root, None)
 
-    return changes, structured_sources(sources, supplied, request.revision + 1)
+    return changes, sources
 
 
 def enrich_from_mock(request: ServiceRequest, parsed: ParsedRequestData) -> None:

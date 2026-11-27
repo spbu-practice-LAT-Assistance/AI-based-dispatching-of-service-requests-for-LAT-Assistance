@@ -14,7 +14,7 @@
 | **База данных** | **PostgreSQL 16 + AsyncPG** | Хранение заявок, подрядчиков, JSONB-полей NLP |
 | **Кэш и очереди** | **Redis 7** | Брокер фоновых задач, оперативный кэш геопозиций |
 | **NLP / Извлечение сущностей** | **GigaChat API (JSON Schema)** *(mock в dev)* | Парсинг свободной речи, извлечение марки, проблемы, скрытых деталей |
-| **Ранжирование подрядчиков** | **CatBoost / scikit-learn** *(mock в dev)* | Детерминированный подбор лучшего исполнителя с учетом SLA |
+| **Ранжирование подрядчиков** | **CatBoost / scikit-learn** *(проект модуля 2)* | Планируемый подбор исполнителя с учётом SLA |
 | **Маршрутизация и VRP** | **Google OR-Tools + OSRM** | Построение матриц расстояний и решение задач объединения плеч |
 | **Мониторинг** | **Prometheus + Grafana** | Метрики задержек, отслеживание дедлайнов SLA, дашборды |
 | **Пакетный менеджер** | **Pixi** | Управление зависимостями и средой выполнения внутри Docker и локально |
@@ -65,7 +65,7 @@ docker compose up -d --wait
 │   │   └── requests.py                  # CRUD заявок, /parse, /assign, /stats/summary
 │   ├── services/                        # Сервисный слой и mock-модели
 │   │   ├── mock_nlp.py                  # Имитация NLP (GigaChat) парсинга текста
-│   │   └── mock_dispatch.py             # Имитация CatBoost подбора подрядчиков
+│   │   └── mock_dispatch.py             # Историческая имитация подбора, вне REST API
 │   ├── config.py                        # Настройки приложения из .env
 │   ├── database.py                      # Подключение к PostgreSQL (async engine)
 │   ├── redis_client.py                  # Клиент Redis
@@ -95,23 +95,28 @@ docker compose up -d --wait
 Для отправки тестовых запросов можно использовать Swagger по адресу `http://localhost:8000/docs` или `curl`:
 
 ```bash
-# 1. Создание заявки
-curl -X POST http://localhost:8000/api/v1/requests \
+# 1. Создание синтетической заявки
+lat_request_id=$(curl -fsS -X POST http://localhost:8000/api/v1/requests \
   -H "Content-Type: application/json" \
   -d '{
-    "raw_text": "Заглох на КАД около Культуры, колесо заблокировано, машина Toyota Camry",
-    "client_name": "Иванов Алексей",
-    "client_phone": "+79111234567",
-    "source_channel": "phone",
-    "priority": "critical"
-  }'
+    "source_channel": "api",
+    "service_type": "towing",
+    "city": "Учебноград",
+    "location_address": "Учебный проезд, 7",
+    "destination_address": "Учебный бокс Маяк",
+    "vehicle_category": "passenger_car",
+    "execution_conditions": {"wheels_locked": false, "access_restricted": false},
+    "equipment_requirements": []
+  }' | jq -er '.id')
 
-# 2. Имитация NLP-парсинга
-curl -X POST http://localhost:8000/api/v1/requests/<ID_ЗАЯВКИ>/parse
+# 2. Разбор и проверка готовности текущей ревизии (по умолчанию Mock)
+curl -X POST "http://localhost:8000/api/v1/requests/$lat_request_id/parse"
 
-# 3. Имитация подбора и назначения исполнителя
-curl -X POST http://localhost:8000/api/v1/requests/<ID_ЗАЯВКИ>/assign
+# 3. Проверка публичной блокировки назначения (ожидается HTTP 409)
+curl -i -X POST "http://localhost:8000/api/v1/requests/$lat_request_id/assign"
 
 # 4. Сводная статистика для дашбордов
 curl http://localhost:8000/api/v1/requests/stats/summary
 ```
+
+Модуль 1 проверяет готовность заявки к диспетчеризации. Пока принимающий компонент модуля 2 отсутствует, `/assign` для готовой заявки возвращает `409 request_not_ready` и сохраняет её статус. [Правила допуска и интерфейс передачи](docs/module1/reception-api.md#допуск-к-диспетчеризации)

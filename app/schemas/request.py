@@ -6,9 +6,11 @@ from enum import Enum
 from typing import Annotated, Self
 
 from pydantic import (
-    BaseModel, ConfigDict, Field, JsonValue, StrictBool, StringConstraints, ValidationError,
+    BaseModel, ConfigDict, Field, JsonValue, ModelWrapValidatorHandler, StrictBool, StringConstraints, ValidationError,
     field_validator, model_validator,
 )
+
+from schemas.request_readiness import BlockingReason
 
 
 # --- Enums (зеркало SQLAlchemy enums) ---
@@ -194,6 +196,7 @@ class ServiceRequestResponse(BaseModel):
     revision: int = 1
     validated_revision: int | None = None
     missing_fields: list[str] | None = None
+    blocking_reasons: list[BlockingReason] | None = None
     assigned_contractor_id: uuid.UUID | None = None
     sla_deadline: datetime | None = None
     estimated_arrival_minutes: int | None = None
@@ -202,27 +205,41 @@ class ServiceRequestResponse(BaseModel):
     resolved_at: datetime | None = None
     operator_notes: str | None = None
 
-    @field_validator("parsed_data", mode="before")
+    @model_validator(mode="wrap")
     @classmethod
-    def public_parsed_data(cls, value: object) -> object:
-        if isinstance(value, dict):
-            if {"schema_version", "provider", "input_revision", "fields", "evidence", "ai_confidence_score"} & value.keys():
-                # NLP-схема использует общие типы заявки, поэтому импорт локальный.
-                from schemas.nlp import NLPResult, PRIVATE_NLP_FIELDS
+    def project_processing_result(cls, value: object, handler: ModelWrapValidatorHandler[Self]) -> Self:
+        response = handler(value)
+        if isinstance(value, cls):
+            # FastAPI can validate a response DTO again. Its NLP fields are already public.
+            return response
 
-                try:
-                    result = NLPResult.model_validate(value)
-                except ValidationError:
-                    pass
-                else:
-                    public = result.model_dump(mode="json", exclude={"evidence"})
-                    public["fields"] = result.fields.model_dump(
-                        mode="json", exclude=PRIVATE_NLP_FIELDS, exclude_unset=True,
-                    )
-                    return public
-                raise ValueError("Некорректный версионированный результат NLP")
-            return ParsedRequestData.model_validate(value).model_dump(exclude_unset=True)
-        return value
+        response.blocking_reasons = None
+        data = response.parsed_data
+        if data is None:
+            return response
+
+        # NLP uses the request types above as part of its internal schema.
+        from schemas.nlp import NLPResult
+        from schemas.parse_storage import DIRECT_NLP_KEYS, STORAGE_KEYS, StoredParseResult, public_nlp_data
+
+        try:
+            if STORAGE_KEYS & data.keys():
+                stored = StoredParseResult.model_validate(data)
+                response.parsed_data = public_nlp_data(stored.nlp_result)
+                readiness = stored.readiness
+                expected_status = RequestStatusEnum.PARSED if readiness.ready else RequestStatusEnum.NEEDS_CLARIFICATION
+                if (
+                    response.status == expected_status
+                    and readiness.checked_revision == response.validated_revision == response.revision
+                ):
+                    response.blocking_reasons = readiness.blocking_reasons
+            elif DIRECT_NLP_KEYS & data.keys():
+                response.parsed_data = public_nlp_data(NLPResult.model_validate(data))
+            else:
+                response.parsed_data = ParsedRequestData.model_validate(data).model_dump(exclude_unset=True)
+        except ValidationError:
+            raise ValueError("Некорректный сохранённый результат обработки") from None
+        return response
 
 
 class ServiceRequestListResponse(BaseModel):

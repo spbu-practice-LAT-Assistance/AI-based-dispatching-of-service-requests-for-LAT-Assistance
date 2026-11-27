@@ -9,6 +9,8 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import database
+from config import settings
 from database import get_db
 from models import Customer
 from models.request import Priority, RequestStatus, ServiceRequest, SourceChannel
@@ -21,10 +23,16 @@ from schemas.request import (
     ServiceRequestUpdate,
     SourceChannelEnum,
 )
-from services.mock_nlp import parse_request_text
+from services.nlp import NLPConfigurationError, NLPInvalidResult, NLPProviderUnavailable, NLPTimeout
+from services.request_dispatch import DispatchCode, dispatch_already_started
+from services.request_extraction import extract_request_nlp
 from services.request_history import record_status_transition
 from services.request_intake import (
-    ConfirmedInputConflict, clear_validation, enrich_from_mock, prepare_input_changes, structured_sources,
+    ConfirmedInputConflict, clear_validation, prepare_input_changes, structured_sources,
+)
+from services.request_processing import (
+    ProcessingAttemptConflict, ProcessingFailure, ProcessingRequestNotFound, ProcessingResultInvalid,
+    ProcessingStorageUnavailable, RequestProcessingService,
 )
 
 router = APIRouter(prefix="/api/v1/requests", tags=["Заявки"])
@@ -37,6 +45,14 @@ REGISTRATION_FIELDS = (
     "raw_text", "service_type", "issue_type", "issue_description",
     "location_lat", "location_lon", "destination_lat", "destination_lon",
 )
+PARSE_FAILURES = {
+    NLPTimeout: (ProcessingFailure.PROVIDER_TIMEOUT, 503),
+    NLPProviderUnavailable: (ProcessingFailure.PROVIDER_UNAVAILABLE, 503),
+    NLPInvalidResult: (ProcessingFailure.INVALID_NLP_RESULT, 502),
+    NLPConfigurationError: (ProcessingFailure.NLP_CONFIGURATION_ERROR, 503),
+    ProcessingResultInvalid: (ProcessingFailure.VALIDATION_ERROR, 502),
+}
+PARSE_FAILURE_TYPES = tuple(PARSE_FAILURES)
 
 
 async def load_request(db: AsyncSession, request_id: uuid.UUID, *, lock: bool = False) -> ServiceRequest:
@@ -169,12 +185,7 @@ async def list_requests(
     result = await db.execute(query)
     items = result.scalars().all()
 
-    return ServiceRequestListResponse(
-        items=list(items),
-        total=total,
-        page=page,
-        size=size,
-    )
+    return {"items": list(items), "total": total, "page": page, "size": size}
 
 
 @router.get(
@@ -204,6 +215,8 @@ async def update_request(
     req = await load_request(db, request_id, lock=True)
     if payload.expected_revision is not None and payload.expected_revision != req.revision:
         raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="revision_conflict")
+    if req.status not in EDITABLE_STATUSES or req.assigned_contractor_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_editable")
 
     proposed = payload.model_dump(exclude_unset=True)
     operator_notes = proposed.pop("operator_notes", req.operator_notes)
@@ -214,11 +227,12 @@ async def update_request(
     sources_changed = sources != (req.field_sources or {})
     if not changes and not sources_changed and operator_notes == req.operator_notes:
         return req
-    if req.status not in EDITABLE_STATUSES or req.assigned_contractor_id is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_editable")
-
     if changes or sources_changed:
         registration = {field: changes.get(field, getattr(req, field)) for field in REGISTRATION_FIELDS}
+        if registration["service_type"] is None and "service_type" not in proposed:
+            service_source = sources.get("service_type", {})
+            if service_source.get("cleared") is not True:
+                registration["service_type"] = service_source.get("original_value")
         try:
             ServiceRequestCreate(source_channel=req.source_channel.value, **registration)
         except ValidationError as exc:
@@ -269,40 +283,46 @@ async def cancel_request(
 @router.post(
     "/{request_id}/parse",
     response_model=ServiceRequestResponse,
-    summary="Запуск mock NLP-парсинга текста заявки (симуляция GigaChat)",
+    summary="Разобрать заявку и проверить готовность",
+    responses={404: {"description": "Заявка отсутствует"}, 409: {"description": "Конфликт обработки"},
+               502: {"description": "Некорректный результат обработки"}, 503: {"description": "Сервис недоступен"}},
 )
-async def parse_request_nlp(
-    request_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db, scope="function"),
-) -> Any:
-    """Извлечение структурированных сущностей из свободного текста обращения."""
-    req = await load_request(db, request_id, lock=True)
-    if req.status not in EDITABLE_STATUSES or req.assigned_contractor_id is not None:
-        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_parseable")
-    if not req.raw_text or not req.raw_text.strip():
-        raise HTTPException(
-            status_code=status.HTTP_409_CONFLICT,
-            detail="request_text_required",
-        )
-
-    parsed_info, confidence = parse_request_text(req.raw_text)
-    clear_validation(req)
-    req.parsed_data = parsed_info.model_dump()
-    req.ai_confidence_score = confidence
-    enrich_from_mock(req, parsed_info)
-    await record_status_transition(db, req, RequestStatus.PARSED, "mock_parse_completed")
-    return await flush_request(db, req)
+async def parse_request_nlp(request_id: uuid.UUID) -> ServiceRequestResponse:
+    timeout = settings.GIGACHAT_TIMEOUT_SECONDS
+    # Keep a valid attempt deadline even if the adapter will reject its own configuration.
+    nlp_timeout = timeout if settings.NLP_PROVIDER == "gigachat" and 0 < timeout <= 120 else 20
+    processing = RequestProcessingService(database.async_session, nlp_timeout_seconds=nlp_timeout)
+    try:
+        attempt = await processing.start_attempt(request_id)
+        try:
+            result = await extract_request_nlp(attempt.raw_text, revision=attempt.key.revision, settings=settings)
+            return await processing.finish_attempt(attempt.key, result)
+        except PARSE_FAILURE_TYPES as exc:
+            failure, http_code = next(policy for error, policy in PARSE_FAILURES.items() if isinstance(exc, error))
+            await processing.fail_attempt(attempt.key, failure)
+            raise HTTPException(status_code=http_code, detail=failure.value) from None
+    except ProcessingRequestNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.code) from None
+    except ProcessingAttemptConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.code.value) from None
+    except ProcessingStorageUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.code) from None
 
 
 @router.post(
     "/{request_id}/assign",
-    response_model=ServiceRequestResponse,
+    status_code=status.HTTP_409_CONFLICT,
+    responses={
+        404: {"description": "Заявка отсутствует"},
+        409: {"description": "Назначение недоступно или диспетчеризация уже начата"},
+    },
     summary="Проверка доступности назначения",
 )
 async def assign_contractor_endpoint(
     request_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-) -> Any:
-    """Блокирует назначение до появления проверки готовности."""
-    await load_request(db, request_id)
-    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_ready")
+) -> None:
+    """Keeps assignment disabled until a Module 2 receiver is connected."""
+    request = await load_request(db, request_id)
+    code = DispatchCode.ALREADY_STARTED if dispatch_already_started(request) else DispatchCode.NOT_READY
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=code.value)
