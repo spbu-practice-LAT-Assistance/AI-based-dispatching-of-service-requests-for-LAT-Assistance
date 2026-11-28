@@ -17,5 +17,12 @@ class Settings(NLPSettings):
     YANDEX_ROUTER_API_KEY: SecretStr | None = Field(default=None, exclude=True, repr=False)
     YANDEX_ROUTER_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
 
+    # --- SLA (модуль 5) ---
+    # Предельный срок ответа исполнителя на предложение заявки, секунды
+    SLA_RESPONSE_TIMEOUT_SECONDS: int = Field(default=60, gt=0, le=3600)
+    # Общее окно назначения заявки (последовательные предложения кандидатам),
+    # секунды; по плану 3–5 минут
+    SLA_ASSIGNMENT_WINDOW_SECONDS: int = Field(default=240, gt=0, le=1800)
+
 
 settings = Settings()
