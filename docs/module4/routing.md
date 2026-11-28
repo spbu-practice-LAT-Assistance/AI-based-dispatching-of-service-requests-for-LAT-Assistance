@@ -13,6 +13,8 @@
 
 После фильтра по доступности и технической совместимости модуль 2 вызывает `routing.plan_for_dispatch(snapshot, truck)`. `snapshot` приходит из `RequestDispatchService.claim_dispatch`, а `truck` содержит текущую точку и оба профиля от источника данных исполнителя.
 
+[Как получить время доезда для модуля рейтинга](pickup-eta.md)
+
 ```python
 from services.routing import create_routing_service
 
