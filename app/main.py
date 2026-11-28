@@ -1,35 +1,32 @@
 from __future__ import annotations
 
+import logging
+from asyncio import timeout
 from contextlib import asynccontextmanager
 from typing import Any
 
-from fastapi import FastAPI, status
+from fastapi import FastAPI, Request, Response, status
+from fastapi.exceptions import RequestValidationError, ResponseValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, PlainTextResponse
 from prometheus_fastapi_instrumentator import Instrumentator
 from sqlalchemy import text
+from sqlalchemy.exc import DBAPIError
 
 from config import settings
-from database import Base, engine
+from database import engine
 import redis_client
 from routers.requests import router as requests_router
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    # Startup: создание таблиц (в dev окружении) и подключение Redis
-    async with engine.begin() as conn:
-        await conn.run_sync(Base.metadata.create_all)
-
+    await redis_client.connect_redis()
     try:
-        await redis_client.connect_redis()
-    except Exception as e:
-        print(f"[WARN] Ошибка подключения к Redis при старте: {e}")
-
-    yield
-
-    # Shutdown
-    await redis_client.disconnect_redis()
-    await engine.dispose()
+        yield
+    finally:
+        await redis_client.disconnect_redis()
+        await engine.dispose()
 
 
 app = FastAPI(
@@ -58,31 +55,54 @@ Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 app.include_router(requests_router)
 
 
+@app.exception_handler(RequestValidationError)
+async def request_validation_error(request: Request, exc: RequestValidationError) -> Response:
+    # Ошибка валидации модели может содержать всё тело запроса в поле input.
+    errors = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()]
+    return JSONResponse({"detail": errors}, status_code=status.HTTP_422_UNPROCESSABLE_CONTENT)
+
+
+@app.exception_handler(ResponseValidationError)
+async def response_validation_error(request: Request, exc: ResponseValidationError) -> Response:
+    logging.getLogger(__name__).error("Некорректная схема ответа API")
+    return JSONResponse({"detail": "invalid_response"}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@app.exception_handler(DBAPIError)
+async def database_error(request: Request, exc: DBAPIError) -> Response:
+    # DETAIL от PostgreSQL может содержать поля заявки даже при hide_parameters.
+    logging.getLogger(__name__).error("Ошибка PostgreSQL (%s)", type(exc).__name__)
+    return PlainTextResponse("Internal Server Error", status_code=500)
+
+
 @app.get(
     "/health",
     summary="Проверка жизнеспособности сервиса (healthcheck)",
     tags=["Служебные"],
 )
-async def health_check() -> dict[str, Any]:
+async def health_check(response: Response) -> dict[str, Any]:
     """Проверка доступности API, PostgreSQL и Redis."""
     db_healthy = False
     redis_healthy = False
 
     try:
-        async with engine.connect() as conn:
+        async with timeout(2), engine.connect() as conn:
             await conn.execute(text("SELECT 1"))
             db_healthy = True
     except Exception:
         db_healthy = False
 
     try:
-        if redis_client.redis_client:
-            await redis_client.redis_client.ping()
-            redis_healthy = True
+        async with timeout(2):
+            if redis_client.redis_client:
+                await redis_client.redis_client.ping()
+                redis_healthy = True
     except Exception:
         redis_healthy = False
 
     overall_status = "ok" if (db_healthy and redis_healthy) else "degraded"
+    if overall_status == "degraded":
+        response.status_code = status.HTTP_503_SERVICE_UNAVAILABLE
 
     return {
         "status": overall_status,

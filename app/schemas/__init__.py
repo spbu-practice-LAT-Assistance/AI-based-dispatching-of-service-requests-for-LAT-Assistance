@@ -1,5 +1,6 @@
 from schemas.request import (  # noqa: F401
     ContractorAssignment,
+    ExecutionConditions,
     ParsedRequestData,
     PriorityEnum,
     RequestStatusEnum,
@@ -13,6 +14,7 @@ from schemas.request import (  # noqa: F401
 __all__ = [
     "ParsedRequestData",
     "ContractorAssignment",
+    "ExecutionConditions",
     "RequestStatusEnum",
     "PriorityEnum",
     "SourceChannelEnum",

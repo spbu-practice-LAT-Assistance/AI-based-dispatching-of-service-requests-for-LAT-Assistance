@@ -1,0 +1,5718 @@
+{
+  "metadata": {
+    "report_version": 1,
+    "implementation_version": "ms1.7.3a",
+    "method_version": "ms1.7.1-v1",
+    "method_sha256": "dc0f7869635875853a5d3654c9d6c6f24aa8c0cb8602e901e44af1c1c5fe3cab",
+    "timestamp_utc": "2026-11-27T14:54:13.965851+00:00",
+    "corpus_version": 1,
+    "corpus_sha256": "8fe10acac9ce25eae09b94367f27251814982f4427fea09f599d85507c602fba",
+    "git_head": "554023c5bf0cf5279755a9aee02d89c5012c1c5f",
+    "git_branch": "feature/5-module-1-reception",
+    "git_status": [
+      " M app/services/gigachat_prompt.py",
+      " M app/services/gigachat_smoke.py",
+      " M app/services/nlp.py",
+      "?? app/evaluation/__init__.py",
+      "?? app/evaluation/__main__.py",
+      "?? app/evaluation/admission.py",
+      "?? app/evaluation/checkpoint.py",
+      "?? app/evaluation/dataset.py",
+      "?? app/evaluation/external.py",
+      "?? app/evaluation/metrics.py",
+      "?? app/evaluation/reporting.py",
+      "?? app/evaluation/runner.py",
+      "?? app/schemas/evaluation.py",
+      "?? app/tests/test_evaluation_benchmark.py",
+      "?? app/tests/test_evaluation_dataset.py",
+      "?? app/tests/test_evaluation_external.py",
+      "?? app/tests/test_gigachat_evidence_diagnostics.py",
+      "?? docs/module1/evaluation-preflight/development/admission.json",
+      "?? docs/module1/evaluation-preflight/evaluation/admission.json",
+      "?? docs/module1/evaluation-results/mock-development/manual-review.json",
+      "?? docs/module1/evaluation-results/mock-development/report.json",
+      "?? docs/module1/evaluation-results/mock-development/report.md",
+      "?? docs/module1/evaluation-results/mock-evaluation/manual-review.json",
+      "?? docs/module1/evaluation-results/mock-evaluation/report.json",
+      "?? docs/module1/evaluation-results/mock-evaluation/report.md",
+      "?? docs/module1/evaluation-results/oracle/manual-review.json",
+      "?? docs/module1/evaluation-results/oracle/report.json",
+      "?? docs/module1/evaluation-results/oracle/report.md",
+      "?? docs/module1/evaluation-results/privacy/manual-review.json",
+      "?? docs/module1/evaluation-results/privacy/report.json",
+      "?? docs/module1/evaluation-results/privacy/report.md",
+      "?? docs/module1/evaluation.md",
+      "?? mock_data/evaluation/README.md",
+      "?? mock_data/evaluation/module1_cases.json"
+    ],
+    "python_version": "3.12.16",
+    "source_sha256": {
+      "app/evaluation/__init__.py": "ac60ea3e6684190218399440b1bf8ecebe79e77bfd054de8e2df0251aa01fd7e",
+      "app/evaluation/__main__.py": "c3cb8bbb6faed10859a2bb345f3b9614a9bc72275215c3e520c306ca17ab0c31",
+      "app/evaluation/admission.py": "6c470605e0735e2ab4dc8f47dd660292b88ec4f532eae3ec81810a8572393bbd",
+      "app/evaluation/checkpoint.py": "7ff415aa7fd53eb765ab57a0f65351874c36554c11e2674c91b3802119df9921",
+      "app/evaluation/dataset.py": "ff435fb84153c5a4cf028ec93abc0471ea75e9ae12d5d800f3cb4bd8b8dcc23a",
+      "app/evaluation/external.py": "4bc9a19956902424f90b82c94609519fac97db80a7e12c16f92e553fcb568748",
+      "app/evaluation/metrics.py": "e4dfa5c9441b21fefc884573f199c6308734b3adbf96dc085ed85a2baa5a307b",
+      "app/evaluation/reporting.py": "e48d91a7c0ab64d0b73c2c259bf728b121d6c7eb1639fc1cbf2b7004ec57913f",
+      "app/evaluation/runner.py": "c60e40f6de43c8461b9f8f5087827215fd6e3b2fd7aee4ee2ce2242b5790910d",
+      "app/models/__init__.py": "e3e52e9df63102a4f592e96d99b86081175e53fab2f35304444548ee8ba419da",
+      "app/models/customer.py": "39bdb4ef060bfa1e06b851ade6eb32d34906c42832764b0a6cfbf7dd04f92a11",
+      "app/models/request.py": "ce97c866b690eefd65f7554e0ad193de1f53ec1a232054a76317b8e7b0e41a71",
+      "app/models/request_history.py": "76761084f9182a669cf0a2f64db7de4b94323ea8b014023c14ef1c684b4cd67d",
+      "app/nlp_config.py": "f56d51e7e8556beb911999a841f0d5c63f2f74adabd4a91c64208129982013a2",
+      "app/pixi.lock": "f50a8c3db988427d72c2678081a930e00e03d8128f0af1ec027f0a4079031b17",
+      "app/pixi.toml": "992474301f75972a44e4fdd3bb8c3d5e183dde8727a2bb6e21d73f133e2a07e1",
+      "app/schemas/__init__.py": "4a7b9fb562fce4212848bdc953d7ff2e8e77ce1788b0fa7523c0c73cfc6ff7fd",
+      "app/schemas/evaluation.py": "984bda27a6c4ba4773c13cf1c24d4c08e92666f95c8dc0dbfa5254d41d95adfb",
+      "app/schemas/nlp.py": "5192fd3c326d53fd3c4cf7c9705dd84066f3c61bf18601b62c1c86a451558be7",
+      "app/schemas/parse_storage.py": "4967f91a95d3a57772ab855a8ed50f7a0310a59eaad513808e767e1405d25632",
+      "app/schemas/request.py": "ad74c290855747f15aad744a7d4ec9c9c578b55e7e5612a6edd5caaeb73927c4",
+      "app/schemas/request_readiness.py": "cbaab793dd6baebe83f1d16a3c43c98acc5bdd0660e2e794d9c4685756017cb6",
+      "app/services/__init__.py": "09c1a5a35657fc1644b41df919c35cbfaf4328d66605695c5f0efd6c6967e7a1",
+      "app/services/gigachat.py": "4e1e3a1cebdd45d9961e008ae06e31dd7693b78b103fe8da7ee12830fb022c10",
+      "app/services/gigachat_prompt.py": "f4282a38b9ef40623d375f0cda83ab89b07fdf46173b3ec36976d9b2c52250a6",
+      "app/services/gigachat_response.py": "bda10ee6ec78e6da7ca6dd561e7d5596ed504d5832443d76572e0fdaa32c6633",
+      "app/services/gigachat_smoke.py": "9d16ec7440af34a1bf2573e5494ab0e352bf37b739cae582346d564da112ace6",
+      "app/services/mock_dispatch.py": "b8964729904a90ba1a40cde940a12db249b6a3d0bb7231d6b11c7ce26cae22b3",
+      "app/services/mock_nlp.py": "5d3c91be3d4d7bf43adc2fa9648b5dc1a06b5027df7f26012534252e8e1deb38",
+      "app/services/nlp.py": "f1d36e0942aa290eebd7c1d437071d08e9407f8e894b571065ef375d743e119f",
+      "app/services/nlp_factory.py": "34b94a63e7f36bcc02aa8a3fd9cfea3d32ab418737cbcc380686b251d543a6a1",
+      "app/services/nlp_text.py": "37881024e28a3414b90be9efc77405a296692aa59f5ee5148092d315b1e501d1",
+      "app/services/request_dispatch.py": "a20114ce8fde1cebceecd34a5f3055d2b15610aecbc0a8bbb1b9ee2d47a28995",
+      "app/services/request_extraction.py": "ae39d2148c66d46eb0ed44cde952dc9f16c34def0b6d194b9345092f8f11d48d",
+      "app/services/request_history.py": "18bf8abd791c7d54f9fc6a9a8a16a6d127f822185ec1b99c256eed3b1780260d",
+      "app/services/request_intake.py": "453a2bd0b24c54587ce5d738813df11749547f4f5737fd414c01470d99af98fe",
+      "app/services/request_merge.py": "50517ec244597cec81fe8b44a5cddc7239735c8be8ba1d75af8c07c1901a6eb5",
+      "app/services/request_normalization.py": "56400c8baad00adad2b8f9dc90f4fa51e383126cee06485c363927e378e4c33b",
+      "app/services/request_processing.py": "04f2897ff63ea490c1958f7be8faf7cebed4bcd9aeb499db08ba8832185d5a35",
+      "app/services/request_validation.py": "bee2f78967db583ba639f6846761794553359bebabf02d1db3c39c851577d13f",
+      "app/tests/test_evaluation_benchmark.py": "2197c8df5e5d271f11f621591a22d5b2b772bdac17f465b7455022e5d21cf060"
+    },
+    "run_parameters": {
+      "mode": "provider",
+      "split": "development",
+      "provider": "gigachat",
+      "dataset": "mock_data/evaluation/module1_cases.json",
+      "expected_corpus_sha256": "8fe10acac9ce25eae09b94367f27251814982f4427fea09f599d85507c602fba",
+      "retries": 0,
+      "concurrency": 1
+    },
+    "provider_model": "GigaChat-2-Max",
+    "provider_implementation": "services.gigachat.GigaChatNLPAdapter",
+    "provider_implementation_sha256": "4e1e3a1cebdd45d9961e008ae06e31dd7693b78b103fe8da7ee12830fb022c10",
+    "prompt": {
+      "version": "gigachat_nlp_v2",
+      "sha256": "e9e85e407de69f43db6156089aa3a34f8698ebb68dedc3e49f6fe1e00bbec6a2"
+    },
+    "rules": {
+      "preparation": "minimize_nlp_text, usable unmasked text, residual pattern check",
+      "comparison": "strict codes and types, own-side city/brand/model normalization, equipment code sets",
+      "objective_paths": [
+        "city",
+        "equipment_requirements",
+        "execution_conditions.access_restricted",
+        "execution_conditions.wheels_locked",
+        "issue_type",
+        "service_type",
+        "vehicle_brand",
+        "vehicle_category",
+        "vehicle_model",
+        "vehicle_year"
+      ],
+      "privacy": "offline_only excluded from common cohort",
+      "p95": "nearest_rank"
+    },
+    "scope": {
+      "selected_case_ids": [
+        "m1-001",
+        "m1-004",
+        "m1-008",
+        "m1-011",
+        "m1-015",
+        "m1-019",
+        "m1-022",
+        "m1-025",
+        "m1-027",
+        "m1-030",
+        "m1-033",
+        "m1-037",
+        "m1-040",
+        "m1-044",
+        "m1-046",
+        "m1-049",
+        "m1-052",
+        "m1-056",
+        "m1-062",
+        "m1-065",
+        "m1-068",
+        "m1-071",
+        "m1-074",
+        "m1-076",
+        "m1-079",
+        "m1-082",
+        "m1-087",
+        "m1-091",
+        "m1-094",
+        "m1-098"
+      ],
+      "included_case_ids": [
+        "m1-001",
+        "m1-008",
+        "m1-011",
+        "m1-019",
+        "m1-022",
+        "m1-025",
+        "m1-027",
+        "m1-037",
+        "m1-040",
+        "m1-044",
+        "m1-046",
+        "m1-052",
+        "m1-056",
+        "m1-062",
+        "m1-065",
+        "m1-068",
+        "m1-071",
+        "m1-074",
+        "m1-076",
+        "m1-079",
+        "m1-082",
+        "m1-087",
+        "m1-094"
+      ],
+      "potentially_allowed_case_ids": [
+        "m1-001",
+        "m1-008",
+        "m1-011",
+        "m1-019",
+        "m1-022",
+        "m1-025",
+        "m1-027",
+        "m1-037",
+        "m1-040",
+        "m1-044",
+        "m1-046",
+        "m1-052",
+        "m1-056",
+        "m1-062",
+        "m1-065",
+        "m1-068",
+        "m1-071",
+        "m1-074",
+        "m1-076",
+        "m1-079",
+        "m1-082",
+        "m1-087",
+        "m1-094"
+      ],
+      "admitted_case_ids": [
+        "m1-001",
+        "m1-008",
+        "m1-011",
+        "m1-019",
+        "m1-022",
+        "m1-025",
+        "m1-027",
+        "m1-037",
+        "m1-040",
+        "m1-044",
+        "m1-046",
+        "m1-052",
+        "m1-056",
+        "m1-062",
+        "m1-065",
+        "m1-068",
+        "m1-071",
+        "m1-074",
+        "m1-076",
+        "m1-079",
+        "m1-082",
+        "m1-087",
+        "m1-094"
+      ],
+      "structured_case_ids": [
+        "m1-004",
+        "m1-015",
+        "m1-030",
+        "m1-033",
+        "m1-049",
+        "m1-091"
+      ],
+      "offline_only_case_ids": [
+        "m1-098"
+      ],
+      "common_cohort_exclusions": {
+        "m1-004": "no_text",
+        "m1-015": "no_text",
+        "m1-030": "no_text",
+        "m1-033": "no_text",
+        "m1-049": "no_text",
+        "m1-091": "no_text",
+        "m1-098": "offline_only"
+      },
+      "experiment_exclusions": {
+        "m1-004": "no_text",
+        "m1-015": "no_text",
+        "m1-030": "no_text",
+        "m1-033": "no_text",
+        "m1-049": "no_text",
+        "m1-091": "no_text",
+        "m1-098": "offline_only"
+      },
+      "unscored_nlp_paths": {}
+    },
+    "transport_schema_sha256": "a0baa33dc3af58641cf3c2837e53359558b720e250752c42ab79be1b7b902d7a",
+    "provider_configuration": {
+      "scope": "GIGACHAT_API_B2B",
+      "base_url": "https://api.giga.chat",
+      "auth_url": "https://ngw.devices.sberbank.ru:9443/api/v2/oauth",
+      "timeout_seconds": 20.0,
+      "tls_verification": true,
+      "ca_bundle_sha256": "cc586eebaa4d7eeef3ead5626c65b51debc6826140ca0f1393fe11dbc8212285",
+      "max_output_tokens": 2048
+    },
+    "admission_manifest_sha256": "e7d3239965c546d5a32859f43f63cf28ce8271f4603357573fdfdda50d3a7e10",
+    "preparation_sha256": "9569c835179aa18b533bf29dc0123691827c98d286c9819e47f3c3e33da67bc7",
+    "external_policy": {
+      "concurrency": 1,
+      "benchmark_retries": 0,
+      "consecutive_errors": 2,
+      "adapter_retry": "single_refresh_and_retry_on_401",
+      "never_repeat_started_cases": true
+    },
+    "usage": null,
+    "source_batch_case_ids": [
+      [
+        "m1-001",
+        "m1-027",
+        "m1-062"
+      ],
+      [
+        "m1-008",
+        "m1-011",
+        "m1-019",
+        "m1-022",
+        "m1-025",
+        "m1-037",
+        "m1-040",
+        "m1-044",
+        "m1-046",
+        "m1-052",
+        "m1-056",
+        "m1-065",
+        "m1-068",
+        "m1-071",
+        "m1-074",
+        "m1-076",
+        "m1-079",
+        "m1-082",
+        "m1-087",
+        "m1-094"
+      ]
+    ],
+    "started_at_utc": "2026-11-27T14:54:14.002211+00:00",
+    "finished_at_utc": "2026-11-27T15:11:29.664008+00:00",
+    "completeness": "complete",
+    "stop_reason": null,
+    "max_calls": 23
+  },
+  "execution": {
+    "planned": 23,
+    "started": 23,
+    "completed": 23,
+    "valid_responses": 16,
+    "technical_errors": 7,
+    "without_decision_on_completed": 7,
+    "without_decision": 7,
+    "not_executed": 0,
+    "not_executed_case_ids": [],
+    "uncertain": 0,
+    "uncertain_case_ids": []
+  },
+  "by_split": {
+    "development": {
+      "text": {
+        "case_count": 23,
+        "attempted": 23,
+        "nlp_calls": 23,
+        "extraction_errors": {
+          "invalid_nlp_result": 7
+        },
+        "application_errors": {},
+        "provider_error_rate": {
+          "numerator": 7,
+          "denominator": 23,
+          "value": 0.30434782608695654
+        },
+        "processing_success_rate": {
+          "numerator": 16,
+          "denominator": 23,
+          "value": 0.6956521739130435
+        },
+        "evidence_formal": {
+          "numerator": 42,
+          "denominator": 42,
+          "value": 1.0
+        },
+        "evidence_responses_audited": 16,
+        "extraction": {
+          "outcomes": {
+            "correct_fact": 28,
+            "missing_fact": 8,
+            "unexpected_fact": 7,
+            "wrong_value": 3,
+            "correct_absence": 114,
+            "unscored": 0,
+            "no_response": 70
+          },
+          "tp": 28,
+          "fp": 10,
+          "fn": 11,
+          "tn": 114,
+          "precision": {
+            "numerator": 28,
+            "denominator": 38,
+            "value": 0.7368421052631579
+          },
+          "recall": {
+            "numerator": 28,
+            "denominator": 39,
+            "value": 0.717948717948718
+          },
+          "f1": 0.7272727272727273,
+          "correct_abstention": {
+            "numerator": 114,
+            "denominator": 121,
+            "value": 0.9421487603305785
+          },
+          "expected_fact_coverage": {
+            "numerator": 31,
+            "denominator": 39,
+            "value": 0.7948717948717948
+          },
+          "end_to_end_recall": {
+            "numerator": 28,
+            "denominator": 57,
+            "value": 0.49122807017543857
+          },
+          "explicit_nulls": 0,
+          "exact_match": {
+            "numerator": 6,
+            "denominator": 23,
+            "value": 0.2608695652173913
+          },
+          "by_field": {
+            "city": {
+              "outcomes": {
+                "correct_fact": 2,
+                "missing_fact": 1,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 12,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 2,
+              "fp": 1,
+              "fn": 1,
+              "tn": 12,
+              "precision": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "recall": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "f1": 0.6666666666666666,
+              "correct_abstention": {
+                "numerator": 12,
+                "denominator": 13,
+                "value": 0.9230769230769231
+              },
+              "expected_fact_coverage": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "end_to_end_recall": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "explicit_nulls": 0
+            },
+            "equipment_requirements": {
+              "outcomes": {
+                "correct_fact": 0,
+                "missing_fact": 1,
+                "unexpected_fact": 0,
+                "wrong_value": 1,
+                "correct_absence": 14,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 0,
+              "fp": 1,
+              "fn": 2,
+              "tn": 14,
+              "precision": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "recall": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              },
+              "f1": null,
+              "correct_abstention": {
+                "numerator": 14,
+                "denominator": 14,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "end_to_end_recall": {
+                "numerator": 0,
+                "denominator": 3,
+                "value": 0.0
+              },
+              "explicit_nulls": 0
+            },
+            "execution_conditions.access_restricted": {
+              "outcomes": {
+                "correct_fact": 6,
+                "missing_fact": 0,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 9,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 6,
+              "fp": 1,
+              "fn": 0,
+              "tn": 9,
+              "precision": {
+                "numerator": 6,
+                "denominator": 7,
+                "value": 0.8571428571428571
+              },
+              "recall": {
+                "numerator": 6,
+                "denominator": 6,
+                "value": 1.0
+              },
+              "f1": 0.923076923076923,
+              "correct_abstention": {
+                "numerator": 9,
+                "denominator": 10,
+                "value": 0.9
+              },
+              "expected_fact_coverage": {
+                "numerator": 6,
+                "denominator": 6,
+                "value": 1.0
+              },
+              "end_to_end_recall": {
+                "numerator": 6,
+                "denominator": 9,
+                "value": 0.6666666666666666
+              },
+              "explicit_nulls": 0
+            },
+            "execution_conditions.wheels_locked": {
+              "outcomes": {
+                "correct_fact": 6,
+                "missing_fact": 1,
+                "unexpected_fact": 0,
+                "wrong_value": 0,
+                "correct_absence": 9,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 6,
+              "fp": 0,
+              "fn": 1,
+              "tn": 9,
+              "precision": {
+                "numerator": 6,
+                "denominator": 6,
+                "value": 1.0
+              },
+              "recall": {
+                "numerator": 6,
+                "denominator": 7,
+                "value": 0.8571428571428571
+              },
+              "f1": 0.923076923076923,
+              "correct_abstention": {
+                "numerator": 9,
+                "denominator": 9,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 6,
+                "denominator": 7,
+                "value": 0.8571428571428571
+              },
+              "end_to_end_recall": {
+                "numerator": 6,
+                "denominator": 10,
+                "value": 0.6
+              },
+              "explicit_nulls": 0
+            },
+            "issue_type": {
+              "outcomes": {
+                "correct_fact": 2,
+                "missing_fact": 2,
+                "unexpected_fact": 0,
+                "wrong_value": 0,
+                "correct_absence": 12,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 2,
+              "fp": 0,
+              "fn": 2,
+              "tn": 12,
+              "precision": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "recall": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "f1": 0.6666666666666666,
+              "correct_abstention": {
+                "numerator": 12,
+                "denominator": 12,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "end_to_end_recall": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "explicit_nulls": 0
+            },
+            "service_type": {
+              "outcomes": {
+                "correct_fact": 11,
+                "missing_fact": 1,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 3,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 11,
+              "fp": 1,
+              "fn": 1,
+              "tn": 3,
+              "precision": {
+                "numerator": 11,
+                "denominator": 12,
+                "value": 0.9166666666666666
+              },
+              "recall": {
+                "numerator": 11,
+                "denominator": 12,
+                "value": 0.9166666666666666
+              },
+              "f1": 0.9166666666666666,
+              "correct_abstention": {
+                "numerator": 3,
+                "denominator": 4,
+                "value": 0.75
+              },
+              "expected_fact_coverage": {
+                "numerator": 11,
+                "denominator": 12,
+                "value": 0.9166666666666666
+              },
+              "end_to_end_recall": {
+                "numerator": 11,
+                "denominator": 17,
+                "value": 0.6470588235294118
+              },
+              "explicit_nulls": 0
+            },
+            "vehicle_brand": {
+              "outcomes": {
+                "correct_fact": 0,
+                "missing_fact": 1,
+                "unexpected_fact": 0,
+                "wrong_value": 0,
+                "correct_absence": 15,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 0,
+              "fp": 0,
+              "fn": 1,
+              "tn": 15,
+              "precision": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              },
+              "recall": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "f1": null,
+              "correct_abstention": {
+                "numerator": 15,
+                "denominator": 15,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "end_to_end_recall": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              },
+              "explicit_nulls": 0
+            },
+            "vehicle_category": {
+              "outcomes": {
+                "correct_fact": 0,
+                "missing_fact": 0,
+                "unexpected_fact": 2,
+                "wrong_value": 2,
+                "correct_absence": 12,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 0,
+              "fp": 4,
+              "fn": 2,
+              "tn": 12,
+              "precision": {
+                "numerator": 0,
+                "denominator": 4,
+                "value": 0.0
+              },
+              "recall": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              },
+              "f1": null,
+              "correct_abstention": {
+                "numerator": 12,
+                "denominator": 14,
+                "value": 0.8571428571428571
+              },
+              "expected_fact_coverage": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "end_to_end_recall": {
+                "numerator": 0,
+                "denominator": 3,
+                "value": 0.0
+              },
+              "explicit_nulls": 0
+            },
+            "vehicle_model": {
+              "outcomes": {
+                "correct_fact": 0,
+                "missing_fact": 1,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 14,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 0,
+              "fp": 1,
+              "fn": 1,
+              "tn": 14,
+              "precision": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "recall": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "f1": null,
+              "correct_abstention": {
+                "numerator": 14,
+                "denominator": 15,
+                "value": 0.9333333333333333
+              },
+              "expected_fact_coverage": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "end_to_end_recall": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              },
+              "explicit_nulls": 0
+            },
+            "vehicle_year": {
+              "outcomes": {
+                "correct_fact": 1,
+                "missing_fact": 0,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 14,
+                "unscored": 0,
+                "no_response": 7
+              },
+              "tp": 1,
+              "fp": 1,
+              "fn": 0,
+              "tn": 14,
+              "precision": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "recall": {
+                "numerator": 1,
+                "denominator": 1,
+                "value": 1.0
+              },
+              "f1": 0.6666666666666666,
+              "correct_abstention": {
+                "numerator": 14,
+                "denominator": 15,
+                "value": 0.9333333333333333
+              },
+              "expected_fact_coverage": {
+                "numerator": 1,
+                "denominator": 1,
+                "value": 1.0
+              },
+              "end_to_end_recall": {
+                "numerator": 1,
+                "denominator": 1,
+                "value": 1.0
+              },
+              "explicit_nulls": 0
+            }
+          },
+          "classification": {
+            "service_type": {
+              "matrix": {
+                "engine_start": {
+                  "engine_start": 1,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 1
+                },
+                "jump_start": {
+                  "engine_start": 0,
+                  "jump_start": 1,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "other_technical": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "roadside_assistance": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 1,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "towing": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 9,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 4
+                },
+                "vehicle_unlock": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "wheel_change": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "__absent__": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 1,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 3,
+                  "__other__": 0,
+                  "__no_response__": 2
+                },
+                "__other__": {
+                  "engine_start": 0,
+                  "jump_start": 0,
+                  "other_technical": 0,
+                  "roadside_assistance": 0,
+                  "towing": 0,
+                  "vehicle_unlock": 0,
+                  "wheel_change": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                }
+              },
+              "by_class": {
+                "engine_start": {
+                  "correct": 1,
+                  "expected": 2,
+                  "predicted": 1,
+                  "precision": {
+                    "numerator": 1,
+                    "denominator": 1,
+                    "value": 1.0
+                  },
+                  "recall": {
+                    "numerator": 1,
+                    "denominator": 1,
+                    "value": 1.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 1,
+                    "denominator": 2,
+                    "value": 0.5
+                  }
+                },
+                "jump_start": {
+                  "correct": 1,
+                  "expected": 1,
+                  "predicted": 1,
+                  "precision": {
+                    "numerator": 1,
+                    "denominator": 1,
+                    "value": 1.0
+                  },
+                  "recall": {
+                    "numerator": 1,
+                    "denominator": 1,
+                    "value": 1.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 1,
+                    "denominator": 1,
+                    "value": 1.0
+                  }
+                },
+                "other_technical": {
+                  "correct": 0,
+                  "expected": 0,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  }
+                },
+                "roadside_assistance": {
+                  "correct": 0,
+                  "expected": 1,
+                  "predicted": 1,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  }
+                },
+                "towing": {
+                  "correct": 9,
+                  "expected": 13,
+                  "predicted": 9,
+                  "precision": {
+                    "numerator": 9,
+                    "denominator": 9,
+                    "value": 1.0
+                  },
+                  "recall": {
+                    "numerator": 9,
+                    "denominator": 9,
+                    "value": 1.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 9,
+                    "denominator": 13,
+                    "value": 0.6923076923076923
+                  }
+                },
+                "vehicle_unlock": {
+                  "correct": 0,
+                  "expected": 0,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  }
+                },
+                "wheel_change": {
+                  "correct": 0,
+                  "expected": 0,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  }
+                }
+              },
+              "accuracy_on_expected_codes": {
+                "numerator": 11,
+                "denominator": 12,
+                "value": 0.9166666666666666
+              },
+              "end_to_end_accuracy_on_expected_codes": {
+                "numerator": 11,
+                "denominator": 17,
+                "value": 0.6470588235294118
+              }
+            },
+            "issue_type": {
+              "matrix": {
+                "accident": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "battery": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 1,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "flat_tire": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 1,
+                  "__other__": 0,
+                  "__no_response__": 1
+                },
+                "fuel": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 2,
+                  "lockout": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                },
+                "lockout": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 1
+                },
+                "__absent__": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 12,
+                  "__other__": 0,
+                  "__no_response__": 5
+                },
+                "__other__": {
+                  "accident": 0,
+                  "battery": 0,
+                  "flat_tire": 0,
+                  "fuel": 0,
+                  "lockout": 0,
+                  "__absent__": 0,
+                  "__other__": 0,
+                  "__no_response__": 0
+                }
+              },
+              "by_class": {
+                "accident": {
+                  "correct": 0,
+                  "expected": 0,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  }
+                },
+                "battery": {
+                  "correct": 0,
+                  "expected": 1,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  }
+                },
+                "flat_tire": {
+                  "correct": 0,
+                  "expected": 2,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 2,
+                    "value": 0.0
+                  }
+                },
+                "fuel": {
+                  "correct": 2,
+                  "expected": 2,
+                  "predicted": 2,
+                  "precision": {
+                    "numerator": 2,
+                    "denominator": 2,
+                    "value": 1.0
+                  },
+                  "recall": {
+                    "numerator": 2,
+                    "denominator": 2,
+                    "value": 1.0
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 2,
+                    "denominator": 2,
+                    "value": 1.0
+                  }
+                },
+                "lockout": {
+                  "correct": 0,
+                  "expected": 1,
+                  "predicted": 0,
+                  "precision": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "recall": {
+                    "numerator": 0,
+                    "denominator": 0,
+                    "value": null
+                  },
+                  "end_to_end_recall": {
+                    "numerator": 0,
+                    "denominator": 1,
+                    "value": 0.0
+                  }
+                }
+              },
+              "accuracy_on_expected_codes": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "end_to_end_accuracy_on_expected_codes": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              }
+            }
+          }
+        },
+        "pipeline": {
+          "values": {
+            "numerator": 32,
+            "denominator": 60,
+            "value": 0.5333333333333333
+          },
+          "sources": {
+            "numerator": 8,
+            "denominator": 13,
+            "value": 0.6153846153846154
+          },
+          "conflicts": {
+            "numerator": 12,
+            "denominator": 23,
+            "value": 0.5217391304347826
+          },
+          "rejected_nlp_paths": {
+            "numerator": 16,
+            "denominator": 23,
+            "value": 0.6956521739130435
+          },
+          "missing_fields": {
+            "numerator": 11,
+            "denominator": 23,
+            "value": 0.4782608695652174
+          },
+          "blocking_reasons": {
+            "numerator": 9,
+            "denominator": 23,
+            "value": 0.391304347826087
+          },
+          "scope": 23,
+          "matrix": {
+            "ready": {
+              "ready": 3,
+              "not_ready": 5,
+              "no_decision": 3
+            },
+            "not_ready": {
+              "ready": 0,
+              "not_ready": 8,
+              "no_decision": 4
+            }
+          },
+          "no_decision": 7,
+          "no_decision_rate": {
+            "numerator": 7,
+            "denominator": 23,
+            "value": 0.30434782608695654
+          },
+          "no_decision_not_ready": {
+            "numerator": 4,
+            "denominator": 12,
+            "value": 0.3333333333333333
+          },
+          "accuracy": {
+            "numerator": 11,
+            "denominator": 23,
+            "value": 0.4782608695652174
+          },
+          "false_ready": 0,
+          "false_not_ready": 5,
+          "false_ready_rate": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          }
+        },
+        "latency_ms": {
+          "preparation_ms": {
+            "count": 23,
+            "mean": 0.03310152173913043,
+            "median": 0.034333,
+            "p95": 0.048792,
+            "min": 0.018792,
+            "max": 0.058291
+          },
+          "extraction_ms": {
+            "count": 23,
+            "mean": 3013.3490399130433,
+            "median": 3098.305042,
+            "p95": 4396.657834,
+            "min": 452.391125,
+            "max": 4788.626375
+          },
+          "application_ms": {
+            "count": 16,
+            "mean": 0.662138,
+            "median": 0.6918120000000001,
+            "p95": 1.319542,
+            "min": 0.193417,
+            "max": 1.319542
+          },
+          "total_ms": {
+            "count": 23,
+            "mean": 3014.3179619565217,
+            "median": 3099.017626,
+            "p95": 4397.262707,
+            "min": 453.110333,
+            "max": 4789.772374
+          }
+        },
+        "by_category": {
+          "ambiguous_request": {
+            "case_count": 3,
+            "attempted": 3,
+            "nlp_calls": 3,
+            "extraction_errors": {},
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 0,
+              "denominator": 3,
+              "value": 0.0
+            },
+            "processing_success_rate": {
+              "numerator": 3,
+              "denominator": 3,
+              "value": 1.0
+            },
+            "evidence_formal": {
+              "numerator": 7,
+              "denominator": 7,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 3,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 3,
+                "missing_fact": 1,
+                "unexpected_fact": 3,
+                "wrong_value": 0,
+                "correct_absence": 23,
+                "unscored": 0,
+                "no_response": 0
+              },
+              "tp": 3,
+              "fp": 3,
+              "fn": 1,
+              "tn": 23,
+              "precision": {
+                "numerator": 3,
+                "denominator": 6,
+                "value": 0.5
+              },
+              "recall": {
+                "numerator": 3,
+                "denominator": 4,
+                "value": 0.75
+              },
+              "f1": 0.6,
+              "correct_abstention": {
+                "numerator": 23,
+                "denominator": 26,
+                "value": 0.8846153846153846
+              },
+              "expected_fact_coverage": {
+                "numerator": 3,
+                "denominator": 4,
+                "value": 0.75
+              },
+              "end_to_end_recall": {
+                "numerator": 3,
+                "denominator": 4,
+                "value": 0.75
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 3,
+                "denominator": 4,
+                "value": 0.75
+              },
+              "sources": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              },
+              "conflicts": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "rejected_nlp_paths": {
+                "numerator": 3,
+                "denominator": 3,
+                "value": 1.0
+              },
+              "missing_fields": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "blocking_reasons": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "scope": 3,
+              "matrix": {
+                "ready": {
+                  "ready": 0,
+                  "not_ready": 1,
+                  "no_decision": 0
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 2,
+                  "no_decision": 0
+                }
+              },
+              "no_decision": 0,
+              "no_decision_rate": {
+                "numerator": 0,
+                "denominator": 3,
+                "value": 0.0
+              },
+              "no_decision_not_ready": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              },
+              "accuracy": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "false_ready": 0,
+              "false_not_ready": 1,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 3,
+                "mean": 0.031166999999999997,
+                "median": 0.035042,
+                "p95": 0.036334,
+                "min": 0.022125,
+                "max": 0.036334
+              },
+              "extraction_ms": {
+                "count": 3,
+                "mean": 2071.3741386666666,
+                "median": 2119.363291,
+                "p95": 3642.368,
+                "min": 452.391125,
+                "max": 3642.368
+              },
+              "application_ms": {
+                "count": 3,
+                "mean": 0.5816663333333334,
+                "median": 0.51175,
+                "p95": 0.896583,
+                "min": 0.336666,
+                "max": 0.896583
+              },
+              "total_ms": {
+                "count": 3,
+                "mean": 2072.4435696666665,
+                "median": 2120.468583,
+                "p95": 3643.751793,
+                "min": 453.110333,
+                "max": 3643.751793
+              }
+            }
+          },
+          "incomplete_request": {
+            "case_count": 4,
+            "attempted": 4,
+            "nlp_calls": 4,
+            "extraction_errors": {
+              "invalid_nlp_result": 2
+            },
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 2,
+              "denominator": 4,
+              "value": 0.5
+            },
+            "processing_success_rate": {
+              "numerator": 2,
+              "denominator": 4,
+              "value": 0.5
+            },
+            "evidence_formal": {
+              "numerator": 3,
+              "denominator": 3,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 2,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 2,
+                "missing_fact": 0,
+                "unexpected_fact": 1,
+                "wrong_value": 0,
+                "correct_absence": 17,
+                "unscored": 0,
+                "no_response": 20
+              },
+              "tp": 2,
+              "fp": 1,
+              "fn": 0,
+              "tn": 17,
+              "precision": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "recall": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "f1": 0.8,
+              "correct_abstention": {
+                "numerator": 17,
+                "denominator": 18,
+                "value": 0.9444444444444444
+              },
+              "expected_fact_coverage": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "end_to_end_recall": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 1,
+                "denominator": 4,
+                "value": 0.25
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 3,
+                "denominator": 5,
+                "value": 0.6
+              },
+              "sources": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              },
+              "conflicts": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "rejected_nlp_paths": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "missing_fields": {
+                "numerator": 1,
+                "denominator": 4,
+                "value": 0.25
+              },
+              "blocking_reasons": {
+                "numerator": 1,
+                "denominator": 4,
+                "value": 0.25
+              },
+              "scope": 4,
+              "matrix": {
+                "ready": {
+                  "ready": 0,
+                  "not_ready": 0,
+                  "no_decision": 0
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 2,
+                  "no_decision": 2
+                }
+              },
+              "no_decision": 2,
+              "no_decision_rate": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "no_decision_not_ready": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "accuracy": {
+                "numerator": 2,
+                "denominator": 4,
+                "value": 0.5
+              },
+              "false_ready": 0,
+              "false_not_ready": 0,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 4,
+                "value": 0.0
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 4,
+                "mean": 0.0312705,
+                "median": 0.030833,
+                "p95": 0.037708,
+                "min": 0.025708,
+                "max": 0.037708
+              },
+              "extraction_ms": {
+                "count": 4,
+                "mean": 2884.80247925,
+                "median": 3012.8412289999997,
+                "p95": 4396.657834,
+                "min": 1116.869625,
+                "max": 4396.657834
+              },
+              "application_ms": {
+                "count": 2,
+                "mean": 0.46775,
+                "median": 0.46775,
+                "p95": 0.742083,
+                "min": 0.193417,
+                "max": 0.742083
+              },
+              "total_ms": {
+                "count": 4,
+                "mean": 2885.4924475,
+                "median": 3013.371833,
+                "p95": 4397.262707,
+                "min": 1117.963417,
+                "max": 4397.262707
+              }
+            }
+          },
+          "negation_and_conditions": {
+            "case_count": 5,
+            "attempted": 5,
+            "nlp_calls": 5,
+            "extraction_errors": {
+              "invalid_nlp_result": 2
+            },
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 2,
+              "denominator": 5,
+              "value": 0.4
+            },
+            "processing_success_rate": {
+              "numerator": 3,
+              "denominator": 5,
+              "value": 0.6
+            },
+            "evidence_formal": {
+              "numerator": 8,
+              "denominator": 8,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 3,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 5,
+                "missing_fact": 2,
+                "unexpected_fact": 2,
+                "wrong_value": 0,
+                "correct_absence": 21,
+                "unscored": 0,
+                "no_response": 20
+              },
+              "tp": 5,
+              "fp": 2,
+              "fn": 2,
+              "tn": 21,
+              "precision": {
+                "numerator": 5,
+                "denominator": 7,
+                "value": 0.7142857142857143
+              },
+              "recall": {
+                "numerator": 5,
+                "denominator": 7,
+                "value": 0.7142857142857143
+              },
+              "f1": 0.7142857142857143,
+              "correct_abstention": {
+                "numerator": 21,
+                "denominator": 23,
+                "value": 0.9130434782608695
+              },
+              "expected_fact_coverage": {
+                "numerator": 5,
+                "denominator": 7,
+                "value": 0.7142857142857143
+              },
+              "end_to_end_recall": {
+                "numerator": 5,
+                "denominator": 14,
+                "value": 0.35714285714285715
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 1,
+                "denominator": 5,
+                "value": 0.2
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 6,
+                "denominator": 15,
+                "value": 0.4
+              },
+              "sources": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "conflicts": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "rejected_nlp_paths": {
+                "numerator": 3,
+                "denominator": 5,
+                "value": 0.6
+              },
+              "missing_fields": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "blocking_reasons": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "scope": 5,
+              "matrix": {
+                "ready": {
+                  "ready": 1,
+                  "not_ready": 1,
+                  "no_decision": 1
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 1,
+                  "no_decision": 1
+                }
+              },
+              "no_decision": 2,
+              "no_decision_rate": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "no_decision_not_ready": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "accuracy": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "false_ready": 0,
+              "false_not_ready": 1,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 2,
+                "value": 0.0
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 5,
+                "mean": 0.0353586,
+                "median": 0.034834,
+                "p95": 0.0415,
+                "min": 0.031959,
+                "max": 0.0415
+              },
+              "extraction_ms": {
+                "count": 5,
+                "mean": 2751.9044414,
+                "median": 2822.573166,
+                "p95": 3104.116041,
+                "min": 1930.305708,
+                "max": 3104.116041
+              },
+              "application_ms": {
+                "count": 3,
+                "mean": 0.8992086666666667,
+                "median": 0.808917,
+                "p95": 1.319542,
+                "min": 0.569167,
+                "max": 1.319542
+              },
+              "total_ms": {
+                "count": 5,
+                "mean": 2753.0101336,
+                "median": 2824.388916,
+                "p95": 3105.623458,
+                "min": 1931.0819589999999,
+                "max": 3105.623458
+              }
+            }
+          },
+          "other_service": {
+            "case_count": 3,
+            "attempted": 3,
+            "nlp_calls": 3,
+            "extraction_errors": {
+              "invalid_nlp_result": 1
+            },
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 1,
+              "denominator": 3,
+              "value": 0.3333333333333333
+            },
+            "processing_success_rate": {
+              "numerator": 2,
+              "denominator": 3,
+              "value": 0.6666666666666666
+            },
+            "evidence_formal": {
+              "numerator": 4,
+              "denominator": 4,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 2,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 2,
+                "missing_fact": 2,
+                "unexpected_fact": 0,
+                "wrong_value": 1,
+                "correct_absence": 15,
+                "unscored": 0,
+                "no_response": 10
+              },
+              "tp": 2,
+              "fp": 1,
+              "fn": 3,
+              "tn": 15,
+              "precision": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "recall": {
+                "numerator": 2,
+                "denominator": 5,
+                "value": 0.4
+              },
+              "f1": 0.5,
+              "correct_abstention": {
+                "numerator": 15,
+                "denominator": 15,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 3,
+                "denominator": 5,
+                "value": 0.6
+              },
+              "end_to_end_recall": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 0,
+                "denominator": 3,
+                "value": 0.0
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "sources": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              },
+              "conflicts": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "rejected_nlp_paths": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "missing_fields": {
+                "numerator": 1,
+                "denominator": 3,
+                "value": 0.3333333333333333
+              },
+              "blocking_reasons": {
+                "numerator": 1,
+                "denominator": 3,
+                "value": 0.3333333333333333
+              },
+              "scope": 3,
+              "matrix": {
+                "ready": {
+                  "ready": 0,
+                  "not_ready": 0,
+                  "no_decision": 0
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 2,
+                  "no_decision": 1
+                }
+              },
+              "no_decision": 1,
+              "no_decision_rate": {
+                "numerator": 1,
+                "denominator": 3,
+                "value": 0.3333333333333333
+              },
+              "no_decision_not_ready": {
+                "numerator": 1,
+                "denominator": 3,
+                "value": 0.3333333333333333
+              },
+              "accuracy": {
+                "numerator": 2,
+                "denominator": 3,
+                "value": 0.6666666666666666
+              },
+              "false_ready": 0,
+              "false_not_ready": 0,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 3,
+                "value": 0.0
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 3,
+                "mean": 0.027361,
+                "median": 0.024042,
+                "p95": 0.034333,
+                "min": 0.023708,
+                "max": 0.034333
+              },
+              "extraction_ms": {
+                "count": 3,
+                "mean": 2650.7636253333335,
+                "median": 2655.233667,
+                "p95": 3011.029709,
+                "min": 2286.0275,
+                "max": 3011.029709
+              },
+              "application_ms": {
+                "count": 2,
+                "mean": 0.3920625,
+                "median": 0.3920625,
+                "p95": 0.408625,
+                "min": 0.3755,
+                "max": 0.408625
+              },
+              "total_ms": {
+                "count": 3,
+                "mean": 2651.7009166666667,
+                "median": 2655.9680000000003,
+                "p95": 3011.776083,
+                "min": 2287.358667,
+                "max": 3011.776083
+              }
+            }
+          },
+          "source_conflict": {
+            "case_count": 2,
+            "attempted": 2,
+            "nlp_calls": 2,
+            "extraction_errors": {
+              "invalid_nlp_result": 1
+            },
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 1,
+              "denominator": 2,
+              "value": 0.5
+            },
+            "processing_success_rate": {
+              "numerator": 1,
+              "denominator": 2,
+              "value": 0.5
+            },
+            "evidence_formal": {
+              "numerator": 2,
+              "denominator": 2,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 1,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 2,
+                "missing_fact": 0,
+                "unexpected_fact": 0,
+                "wrong_value": 0,
+                "correct_absence": 8,
+                "unscored": 0,
+                "no_response": 10
+              },
+              "tp": 2,
+              "fp": 0,
+              "fn": 0,
+              "tn": 8,
+              "precision": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "recall": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "f1": 1.0,
+              "correct_abstention": {
+                "numerator": 8,
+                "denominator": 8,
+                "value": 1.0
+              },
+              "expected_fact_coverage": {
+                "numerator": 2,
+                "denominator": 2,
+                "value": 1.0
+              },
+              "end_to_end_recall": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "sources": {
+                "numerator": 1,
+                "denominator": 5,
+                "value": 0.2
+              },
+              "conflicts": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "rejected_nlp_paths": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "missing_fields": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "blocking_reasons": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "scope": 2,
+              "matrix": {
+                "ready": {
+                  "ready": 0,
+                  "not_ready": 0,
+                  "no_decision": 1
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 1,
+                  "no_decision": 0
+                }
+              },
+              "no_decision": 1,
+              "no_decision_rate": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "no_decision_not_ready": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              },
+              "accuracy": {
+                "numerator": 1,
+                "denominator": 2,
+                "value": 0.5
+              },
+              "false_ready": 0,
+              "false_not_ready": 0,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 1,
+                "value": 0.0
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 2,
+                "mean": 0.027417,
+                "median": 0.027417,
+                "p95": 0.028,
+                "min": 0.026834,
+                "max": 0.028
+              },
+              "extraction_ms": {
+                "count": 2,
+                "mean": 3414.8006670000004,
+                "median": 3414.8006670000004,
+                "p95": 4179.651584,
+                "min": 2649.94975,
+                "max": 4179.651584
+              },
+              "application_ms": {
+                "count": 1,
+                "mean": 0.749875,
+                "median": 0.749875,
+                "p95": 0.749875,
+                "min": 0.749875,
+                "max": 0.749875
+              },
+              "total_ms": {
+                "count": 2,
+                "mean": 3415.671396,
+                "median": 3415.671396,
+                "p95": 4180.106333000001,
+                "min": 2651.2364589999997,
+                "max": 4180.106333000001
+              }
+            }
+          },
+          "typical_towing": {
+            "case_count": 6,
+            "attempted": 6,
+            "nlp_calls": 6,
+            "extraction_errors": {
+              "invalid_nlp_result": 1
+            },
+            "application_errors": {},
+            "provider_error_rate": {
+              "numerator": 1,
+              "denominator": 6,
+              "value": 0.16666666666666666
+            },
+            "processing_success_rate": {
+              "numerator": 5,
+              "denominator": 6,
+              "value": 0.8333333333333334
+            },
+            "evidence_formal": {
+              "numerator": 18,
+              "denominator": 18,
+              "value": 1.0
+            },
+            "evidence_responses_audited": 5,
+            "extraction": {
+              "outcomes": {
+                "correct_fact": 14,
+                "missing_fact": 3,
+                "unexpected_fact": 1,
+                "wrong_value": 2,
+                "correct_absence": 30,
+                "unscored": 0,
+                "no_response": 10
+              },
+              "tp": 14,
+              "fp": 3,
+              "fn": 5,
+              "tn": 30,
+              "precision": {
+                "numerator": 14,
+                "denominator": 17,
+                "value": 0.8235294117647058
+              },
+              "recall": {
+                "numerator": 14,
+                "denominator": 19,
+                "value": 0.7368421052631579
+              },
+              "f1": 0.7777777777777778,
+              "correct_abstention": {
+                "numerator": 30,
+                "denominator": 31,
+                "value": 0.967741935483871
+              },
+              "expected_fact_coverage": {
+                "numerator": 16,
+                "denominator": 19,
+                "value": 0.8421052631578947
+              },
+              "end_to_end_recall": {
+                "numerator": 14,
+                "denominator": 23,
+                "value": 0.6086956521739131
+              },
+              "explicit_nulls": 0,
+              "exact_match": {
+                "numerator": 1,
+                "denominator": 6,
+                "value": 0.16666666666666666
+              }
+            },
+            "pipeline": {
+              "values": {
+                "numerator": 16,
+                "denominator": 24,
+                "value": 0.6666666666666666
+              },
+              "sources": {
+                "numerator": 7,
+                "denominator": 7,
+                "value": 1.0
+              },
+              "conflicts": {
+                "numerator": 3,
+                "denominator": 6,
+                "value": 0.5
+              },
+              "rejected_nlp_paths": {
+                "numerator": 5,
+                "denominator": 6,
+                "value": 0.8333333333333334
+              },
+              "missing_fields": {
+                "numerator": 4,
+                "denominator": 6,
+                "value": 0.6666666666666666
+              },
+              "blocking_reasons": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "scope": 6,
+              "matrix": {
+                "ready": {
+                  "ready": 2,
+                  "not_ready": 3,
+                  "no_decision": 1
+                },
+                "not_ready": {
+                  "ready": 0,
+                  "not_ready": 0,
+                  "no_decision": 0
+                }
+              },
+              "no_decision": 1,
+              "no_decision_rate": {
+                "numerator": 1,
+                "denominator": 6,
+                "value": 0.16666666666666666
+              },
+              "no_decision_not_ready": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              },
+              "accuracy": {
+                "numerator": 2,
+                "denominator": 6,
+                "value": 0.3333333333333333
+              },
+              "false_ready": 0,
+              "false_not_ready": 3,
+              "false_ready_rate": {
+                "numerator": 0,
+                "denominator": 0,
+                "value": null
+              }
+            },
+            "latency_ms": {
+              "preparation_ms": {
+                "count": 6,
+                "mean": 0.03817366666666667,
+                "median": 0.0386045,
+                "p95": 0.058291,
+                "min": 0.018792,
+                "max": 0.058291
+              },
+              "extraction_ms": {
+                "count": 6,
+                "mean": 3835.3801946666667,
+                "median": 3633.8730210000003,
+                "p95": 4788.626375,
+                "min": 3491.230792,
+                "max": 4788.626375
+              },
+              "application_ms": {
+                "count": 5,
+                "mean": 0.7364166,
+                "median": 0.75325,
+                "p95": 0.970125,
+                "min": 0.563,
+                "max": 0.970125
+              },
+              "total_ms": {
+                "count": 6,
+                "mean": 3836.4194026666664,
+                "median": 3634.928333,
+                "p95": 4789.772374,
+                "min": 3491.783792,
+                "max": 4789.772374
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "case_id": "m1-001",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.025958,
+      "extraction_ms": 3594.881667,
+      "application_ms": 0.970125,
+      "evidence": {
+        "valid": 3,
+        "checked": 3,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3596.018708,
+      "pipeline": {
+        "values": {
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "sources": {
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": true,
+          "actual": true
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-008",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.0385,
+      "extraction_ms": 3672.864375,
+      "application_ms": 0.754167,
+      "evidence": {
+        "valid": 3,
+        "checked": 3,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3673.837958,
+      "pipeline": {
+        "values": {
+          "city": true,
+          "service_type": true,
+          "vehicle_category": false
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": true,
+          "actual": true
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "wrong_value",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-011",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.018792,
+      "extraction_ms": 3580.708584,
+      "application_ms": 0.641541,
+      "evidence": {
+        "valid": 3,
+        "checked": 3,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3581.8034169999996,
+      "pipeline": {
+        "values": {
+          "equipment_requirements": true,
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "sources": {
+          "equipment_requirements": true,
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "conflicts": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "equipment_requirements",
+              true
+            ]
+          ]
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": false,
+          "expected": true,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "blocking_conflict",
+              [
+                "equipment_requirements"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "wrong_value",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-019",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.058291,
+      "extraction_ms": 4788.626375,
+      "application_ms": 0.563,
+      "evidence": {
+        "valid": 5,
+        "checked": 5,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 4789.772374,
+      "pipeline": {
+        "values": {
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true,
+          "vehicle_brand": false,
+          "vehicle_model": false,
+          "vehicle_year": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "vehicle_category",
+              true
+            ]
+          ]
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": false,
+          "expected": true,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "blocking_conflict",
+              [
+                "vehicle_category"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-022",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.048792,
+      "extraction_ms": 3491.230792,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 3491.783792,
+      "pipeline": {
+        "values": {
+          "execution_conditions.access_restricted": null,
+          "execution_conditions.wheels_locked": null,
+          "service_type": null,
+          "vehicle_category": null
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": true,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-025",
+      "split": "development",
+      "category": "typical_towing",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.038709,
+      "extraction_ms": 3883.969375,
+      "application_ms": 0.75325,
+      "evidence": {
+        "valid": 4,
+        "checked": 4,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3885.300167,
+      "pipeline": {
+        "values": {
+          "city": false,
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": false,
+          "expected": true,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            "city",
+            "equipment_requirements"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "missing_field",
+              [
+                "city"
+              ]
+            ],
+            [
+              "missing_field",
+              [
+                "equipment_requirements"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-027",
+      "split": "development",
+      "category": "incomplete_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.035041,
+      "extraction_ms": 4396.657834,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 4397.262707,
+      "pipeline": {
+        "values": {
+          "issue_type": null
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": false,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [
+            "service_type"
+          ],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "flat_tire",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-037",
+      "split": "development",
+      "category": "incomplete_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.026625,
+      "extraction_ms": 1116.869625,
+      "application_ms": 0.742083,
+      "evidence": {
+        "valid": 1,
+        "checked": 1,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 1117.963417,
+      "pipeline": {
+        "values": {
+          "destination_address": true,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [
+            "pickup_location"
+          ],
+          "actual": [
+            "pickup_location"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "location_address",
+                "location_lat",
+                "location_lon"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "missing_field",
+              [
+                "location_address",
+                "location_lat",
+                "location_lon"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-040",
+      "split": "development",
+      "category": "incomplete_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.037708,
+      "extraction_ms": 2857.745375,
+      "application_ms": 0.193417,
+      "evidence": {
+        "valid": 2,
+        "checked": 2,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2858.367542,
+      "pipeline": {
+        "values": {
+          "issue_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": false,
+          "expected": [
+            "service_type"
+          ],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "fuel",
+          "predicted_class": "fuel"
+        },
+        "service_type": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "roadside_assistance"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-044",
+      "split": "development",
+      "category": "incomplete_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.025708,
+      "extraction_ms": 3167.937083,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 3168.3761240000003,
+      "pipeline": {
+        "values": {
+          "issue_type": null
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": false,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [
+            "service_type"
+          ],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "lockout",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-046",
+      "split": "development",
+      "category": "other_service",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.023708,
+      "extraction_ms": 2655.233667,
+      "application_ms": 0.3755,
+      "evidence": {
+        "valid": 2,
+        "checked": 2,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2655.9680000000003,
+      "pipeline": {
+        "values": {
+          "issue_type": false,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "battery",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "jump_start",
+          "predicted_class": "jump_start"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-052",
+      "split": "development",
+      "category": "other_service",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.034333,
+      "extraction_ms": 3011.029709,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 3011.776083,
+      "pipeline": {
+        "values": {
+          "service_type": null
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": false,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "engine_start",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-056",
+      "split": "development",
+      "category": "other_service",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.024042,
+      "extraction_ms": 2286.0275,
+      "application_ms": 0.408625,
+      "evidence": {
+        "valid": 2,
+        "checked": 2,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2287.358667,
+      "pipeline": {
+        "values": {
+          "issue_type": true,
+          "service_type": false,
+          "vehicle_category": false
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            "service_type"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "fuel",
+          "predicted_class": "fuel"
+        },
+        "service_type": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "roadside_assistance",
+          "predicted_class": "__absent__"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "wrong_value",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-062",
+      "split": "development",
+      "category": "negation_and_conditions",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.0415,
+      "extraction_ms": 3104.116041,
+      "application_ms": 0.808917,
+      "evidence": {
+        "valid": 4,
+        "checked": 4,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3105.623458,
+      "pipeline": {
+        "values": {
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": false,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "city",
+              true
+            ]
+          ]
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": false,
+          "expected": true,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            "equipment_requirements",
+            "execution_conditions.wheels_locked"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "blocking_conflict",
+              [
+                "city"
+              ]
+            ],
+            [
+              "missing_field",
+              [
+                "equipment_requirements"
+              ]
+            ],
+            [
+              "missing_field",
+              [
+                "execution_conditions.wheels_locked"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-065",
+      "split": "development",
+      "category": "negation_and_conditions",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.036417,
+      "extraction_ms": 3098.305042,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 3099.017626,
+      "pipeline": {
+        "values": {
+          "equipment_requirements": null,
+          "execution_conditions.access_restricted": null,
+          "execution_conditions.wheels_locked": null,
+          "service_type": null
+        },
+        "sources": {
+          "equipment_requirements": null
+        },
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": false,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [
+            "equipment_requirements"
+          ],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [
+            [
+              "equipment_confirmation_required",
+              [
+                "equipment_requirements"
+              ]
+            ]
+          ],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-068",
+      "split": "development",
+      "category": "negation_and_conditions",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.034834,
+      "extraction_ms": 2804.22225,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 2804.938709,
+      "pipeline": {
+        "values": {
+          "execution_conditions.access_restricted": null,
+          "execution_conditions.wheels_locked": null,
+          "service_type": null
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": true,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-071",
+      "split": "development",
+      "category": "negation_and_conditions",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.031959,
+      "extraction_ms": 1930.305708,
+      "application_ms": 0.569167,
+      "evidence": {
+        "valid": 1,
+        "checked": 1,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 1931.0819589999999,
+      "pipeline": {
+        "values": {
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "unsupported_dispatch_profile",
+              [
+                "service_type"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "engine_start",
+          "predicted_class": "engine_start"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-074",
+      "split": "development",
+      "category": "negation_and_conditions",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.032083,
+      "extraction_ms": 2822.573166,
+      "application_ms": 1.319542,
+      "evidence": {
+        "valid": 3,
+        "checked": 3,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2824.388916,
+      "pipeline": {
+        "values": {
+          "equipment_requirements": false,
+          "execution_conditions.access_restricted": true,
+          "execution_conditions.wheels_locked": true,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": true,
+          "actual": true
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-076",
+      "split": "development",
+      "category": "ambiguous_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.022125,
+      "extraction_ms": 452.391125,
+      "application_ms": 0.336666,
+      "evidence": {
+        "valid": 0,
+        "checked": 0,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 453.110333,
+      "pipeline": {
+        "values": {},
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [
+            "service_type"
+          ],
+          "actual": [
+            "service_type"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "missing_field",
+              [
+                "service_type"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-079",
+      "split": "development",
+      "category": "ambiguous_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.035042,
+      "extraction_ms": 2119.363291,
+      "application_ms": 0.51175,
+      "evidence": {
+        "valid": 1,
+        "checked": 1,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2120.468583,
+      "pipeline": {
+        "values": {
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [
+            "city"
+          ],
+          "actual": [
+            "city"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "missing_field",
+              [
+                "city"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "missing_field",
+              [
+                "city"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-082",
+      "split": "development",
+      "category": "ambiguous_request",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.036334,
+      "extraction_ms": 3642.368,
+      "application_ms": 0.896583,
+      "evidence": {
+        "valid": 6,
+        "checked": 6,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 3643.751793,
+      "pipeline": {
+        "values": {
+          "city": true,
+          "issue_type": false,
+          "service_type": true
+        },
+        "sources": {},
+        "conflicts": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "vehicle_category",
+              true
+            ]
+          ]
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": false,
+          "expected": true,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            "equipment_requirements"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": false,
+          "expected": [],
+          "actual": [
+            [
+              "blocking_conflict",
+              [
+                "vehicle_category"
+              ]
+            ],
+            [
+              "missing_field",
+              [
+                "equipment_requirements"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "missing_fact",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "flat_tire",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "towing"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "unexpected_fact",
+          "expected_fact": false,
+          "asserted_fact": true,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-087",
+      "split": "development",
+      "category": "source_conflict",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null,
+      "preparation_ms": 0.028,
+      "extraction_ms": 4179.651584,
+      "application_ms": null,
+      "evidence": null,
+      "provider_diagnostic": "evidence_quote_not_found",
+      "status": "error",
+      "total_ms": 4180.106333000001,
+      "pipeline": {
+        "values": {
+          "city": null,
+          "service_type": null,
+          "vehicle_brand": null,
+          "vehicle_model": null
+        },
+        "sources": {
+          "city": null,
+          "service_type": null,
+          "vehicle_brand": null,
+          "vehicle_model": null
+        },
+        "conflicts": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "rejected_nlp_paths": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "ready": {
+          "matches": null,
+          "expected": true,
+          "actual": null
+        },
+        "missing_fields": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        },
+        "blocking_reasons": {
+          "matches": null,
+          "expected": [],
+          "actual": null
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__no_response__"
+        },
+        "service_type": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "towing",
+          "predicted_class": "__no_response__"
+        },
+        "vehicle_brand": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "no_response",
+          "expected_fact": true,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "no_response",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    },
+    {
+      "case_id": "m1-094",
+      "split": "development",
+      "category": "source_conflict",
+      "cohort": "text",
+      "exclusion": null,
+      "input_kind": "provider",
+      "extraction_error": null,
+      "application_error": null,
+      "preparation_ms": 0.026834,
+      "extraction_ms": 2649.94975,
+      "application_ms": 0.749875,
+      "evidence": {
+        "valid": 2,
+        "checked": 2,
+        "invalid_paths": []
+      },
+      "status": "processed",
+      "total_ms": 2651.2364589999997,
+      "pipeline": {
+        "values": {
+          "execution_conditions": true,
+          "service_type": true
+        },
+        "sources": {
+          "execution_conditions": true
+        },
+        "conflicts": {
+          "matches": true,
+          "expected": [
+            [
+              "execution_conditions.access_restricted",
+              true
+            ],
+            [
+              "execution_conditions.wheels_locked",
+              true
+            ]
+          ],
+          "actual": [
+            [
+              "execution_conditions.access_restricted",
+              true
+            ],
+            [
+              "execution_conditions.wheels_locked",
+              true
+            ]
+          ]
+        },
+        "rejected_nlp_paths": {
+          "matches": true,
+          "expected": [],
+          "actual": []
+        },
+        "ready": {
+          "matches": true,
+          "expected": false,
+          "actual": false
+        },
+        "missing_fields": {
+          "matches": true,
+          "expected": [
+            "execution_conditions.access_restricted",
+            "execution_conditions.wheels_locked"
+          ],
+          "actual": [
+            "execution_conditions.access_restricted",
+            "execution_conditions.wheels_locked"
+          ]
+        },
+        "blocking_reasons": {
+          "matches": true,
+          "expected": [
+            [
+              "blocking_conflict",
+              [
+                "execution_conditions.access_restricted"
+              ]
+            ],
+            [
+              "blocking_conflict",
+              [
+                "execution_conditions.wheels_locked"
+              ]
+            ],
+            [
+              "field_cleared",
+              [
+                "execution_conditions.access_restricted"
+              ]
+            ],
+            [
+              "field_cleared",
+              [
+                "execution_conditions.wheels_locked"
+              ]
+            ]
+          ],
+          "actual": [
+            [
+              "blocking_conflict",
+              [
+                "execution_conditions.access_restricted"
+              ]
+            ],
+            [
+              "blocking_conflict",
+              [
+                "execution_conditions.wheels_locked"
+              ]
+            ],
+            [
+              "field_cleared",
+              [
+                "execution_conditions.access_restricted"
+              ]
+            ],
+            [
+              "field_cleared",
+              [
+                "execution_conditions.wheels_locked"
+              ]
+            ]
+          ]
+        }
+      },
+      "extraction": {
+        "city": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "equipment_requirements": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "execution_conditions.access_restricted": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "execution_conditions.wheels_locked": {
+          "outcome": "correct_fact",
+          "expected_fact": true,
+          "asserted_fact": true,
+          "explicit_null": false
+        },
+        "issue_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "service_type": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false,
+          "expected_class": "__absent__",
+          "predicted_class": "__absent__"
+        },
+        "vehicle_brand": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_category": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_model": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        },
+        "vehicle_year": {
+          "outcome": "correct_absence",
+          "expected_fact": false,
+          "asserted_fact": false,
+          "explicit_null": false
+        }
+      }
+    }
+  ],
+  "differences": [
+    {
+      "case_id": "m1-008",
+      "values": [
+        "vehicle_category"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [
+        "vehicle_category"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-011",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "conflicts",
+        "ready"
+      ],
+      "extraction_paths": [
+        "equipment_requirements"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-019",
+      "values": [
+        "vehicle_brand",
+        "vehicle_model"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "conflicts",
+        "ready"
+      ],
+      "extraction_paths": [
+        "vehicle_brand",
+        "vehicle_category",
+        "vehicle_model"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-022",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-025",
+      "values": [
+        "city"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "missing_fields",
+        "ready"
+      ],
+      "extraction_paths": [
+        "city"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-027",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-040",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "missing_fields"
+      ],
+      "extraction_paths": [
+        "service_type"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-044",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-046",
+      "values": [
+        "issue_type"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [
+        "issue_type"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-052",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-056",
+      "values": [
+        "service_type",
+        "vehicle_category"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "missing_fields"
+      ],
+      "extraction_paths": [
+        "service_type",
+        "vehicle_category"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-062",
+      "values": [
+        "execution_conditions.wheels_locked"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "conflicts",
+        "missing_fields",
+        "ready"
+      ],
+      "extraction_paths": [
+        "city",
+        "execution_conditions.wheels_locked"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-065",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-068",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    },
+    {
+      "case_id": "m1-074",
+      "values": [
+        "equipment_requirements"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [
+        "equipment_requirements",
+        "execution_conditions.access_restricted"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-082",
+      "values": [
+        "issue_type"
+      ],
+      "sources": [],
+      "different_sets_or_decisions": [
+        "blocking_reasons",
+        "conflicts",
+        "missing_fields",
+        "ready"
+      ],
+      "extraction_paths": [
+        "issue_type",
+        "vehicle_category",
+        "vehicle_model",
+        "vehicle_year"
+      ],
+      "privacy_failed": [],
+      "extraction_error": null,
+      "application_error": null
+    },
+    {
+      "case_id": "m1-087",
+      "values": [],
+      "sources": [],
+      "different_sets_or_decisions": [],
+      "extraction_paths": [],
+      "privacy_failed": [],
+      "extraction_error": "invalid_nlp_result",
+      "application_error": null
+    }
+  ],
+  "manual_review_pending": {
+    "evidence": 42,
+    "free_text": 9
+  }
+}

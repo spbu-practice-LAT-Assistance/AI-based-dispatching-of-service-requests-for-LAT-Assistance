@@ -1,0 +1,580 @@
+[
+  {
+    "case_id": "m1-001",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "подъезд свободен"
+    ],
+    "actual_evidence": "подъезд свободен",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-001",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Колёса свободно крутятся"
+    ],
+    "actual_evidence": "Колёса свободно крутятся",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-001",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Нужен эвакуатор"
+    ],
+    "actual_evidence": "Нужен эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-011",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "equipment_requirements",
+    "expected_value": [
+      "wheel_dollies"
+    ],
+    "actual_value": [
+      "wheel_dollies"
+    ],
+    "reference_quotes": [
+      "Нужны подкатные тележки"
+    ],
+    "actual_evidence": "Нужны подкатные тележки",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-011",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Подъезд свободен"
+    ],
+    "actual_evidence": "Подъезд свободен",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-011",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": true,
+    "actual_value": true,
+    "reference_quotes": [
+      "Колёса заблокированы"
+    ],
+    "actual_evidence": "Колёса заблокированы",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-019",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "vehicle_brand",
+    "expected_value": "Nissan",
+    "actual_value": "Nissan",
+    "reference_quotes": [
+      "Nissan"
+    ],
+    "actual_evidence": "Nissan",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-019",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "vehicle_model",
+    "expected_value": "X-Trail",
+    "actual_value": "X-Trail",
+    "reference_quotes": [
+      "Nissan X-Trail"
+    ],
+    "actual_evidence": "Nissan X-Trail",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-022",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Мне нужна эвакуация"
+    ],
+    "actual_evidence": "нужна эвакуация",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-025",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Стартер крутит, но мотор не схватывает",
+    "actual_value": null,
+    "reference_quotes": [
+      "Стартер крутит, но мотор не схватывает"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-025",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": "Самара",
+    "actual_value": "Самара",
+    "reference_quotes": [
+      "Самара"
+    ],
+    "actual_evidence": "Самара",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-027",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Пробило шину на правом заднем",
+    "actual_value": null,
+    "reference_quotes": [
+      "Пробило шину на правом заднем"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-040",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Кончилось горючее",
+    "actual_value": null,
+    "reference_quotes": [
+      "Кончилось горючее"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-044",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "ключи остались в салоне",
+    "actual_value": "ключи остались в салоне",
+    "reference_quotes": [
+      "ключи остались в салоне"
+    ],
+    "actual_evidence": "ключи остались в салоне",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-044",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_description",
+    "expected_value": "ключи остались в салоне",
+    "actual_value": "ключи остались в салоне",
+    "reference_quotes": [
+      "ключи остались в салоне"
+    ],
+    "actual_evidence": "ключи остались в салоне",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-044",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_type",
+    "expected_value": "lockout",
+    "actual_value": "lockout",
+    "reference_quotes": [
+      "ключи остались в салоне"
+    ],
+    "actual_evidence": "ключи остались в салоне",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-046",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Мой аккумулятор разрядился",
+    "actual_value": "аккумулятор разрядился",
+    "reference_quotes": [
+      "Мой аккумулятор разрядился"
+    ],
+    "actual_evidence": "аккумулятор разрядился",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-046",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_description",
+    "expected_value": "Мой аккумулятор разрядился",
+    "actual_value": "аккумулятор разрядился",
+    "reference_quotes": [
+      "Мой аккумулятор разрядился"
+    ],
+    "actual_evidence": "аккумулятор разрядился",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-046",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_type",
+    "expected_value": "battery",
+    "actual_value": "battery",
+    "reference_quotes": [
+      "Мой аккумулятор разрядился"
+    ],
+    "actual_evidence": "аккумулятор разрядился",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-046",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "jump_start",
+    "actual_value": "jump_start",
+    "reference_quotes": [
+      "надо прикурить"
+    ],
+    "actual_evidence": "надо прикурить",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-052",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Стартер не срабатывает",
+    "actual_value": null,
+    "reference_quotes": [
+      "Стартер не срабатывает"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-056",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Бензин закончился",
+    "actual_value": null,
+    "reference_quotes": [
+      "Бензин закончился"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-062",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "все колёса свободно крутятся"
+    ],
+    "actual_evidence": "колёса свободно крутятся",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-062",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Пришлите эвакуатор"
+    ],
+    "actual_evidence": "Пришлите эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-065",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "equipment_requirements",
+    "expected_value": [
+      "wheel_dollies"
+    ],
+    "actual_value": [
+      "wheel_dollies"
+    ],
+    "reference_quotes": [
+      "Нужны подкатные тележки"
+    ],
+    "actual_evidence": "Нужны подкатные тележки",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-065",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "подъезд свободен"
+    ],
+    "actual_evidence": "подъезд свободен",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-065",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": true,
+    "actual_value": true,
+    "reference_quotes": [
+      "Колёса заблокированы"
+    ],
+    "actual_evidence": "Колёса заблокированы",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-068",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "проверили повторно: все колёса свободны"
+    ],
+    "actual_evidence": "колёса свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-074",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "колёса свободны"
+    ],
+    "actual_evidence": "колёса свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-082",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Прокол шины сохраняется",
+    "actual_value": "прокол",
+    "reference_quotes": [
+      "прокол никуда не делся"
+    ],
+    "actual_evidence": "прокол",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-082",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_description",
+    "expected_value": "Прокол шины сохраняется",
+    "actual_value": "прокол",
+    "reference_quotes": [
+      "прокол никуда не делся"
+    ],
+    "actual_evidence": "прокол",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-082",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_type",
+    "expected_value": "flat_tire",
+    "actual_value": "flat_tire",
+    "reference_quotes": [
+      "прокол никуда не делся"
+    ],
+    "actual_evidence": "прокол",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "Двигатель после хлопка заглох",
+    "actual_value": null,
+    "reference_quotes": [
+      "двигатель после хлопка заглох"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": "Санкт-Петербург",
+    "actual_value": "Санкт-Петербург",
+    "reference_quotes": [
+      "в Санкт-Петербурге"
+    ],
+    "actual_evidence": "Санкт-Петербурге",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "vehicle_brand",
+    "expected_value": "Toyota",
+    "actual_value": "Toyota",
+    "reference_quotes": [
+      "Toyota"
+    ],
+    "actual_evidence": "Toyota",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "vehicle_model",
+    "expected_value": "Corolla",
+    "actual_value": "Corolla",
+    "reference_quotes": [
+      "Toyota Corolla"
+    ],
+    "actual_evidence": "Toyota Corolla",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "mock",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Двигатель после хлопка заглох",
+    "actual_value": null,
+    "reference_quotes": [
+      "двигатель после хлопка заглох"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-094",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Колёса свободны"
+    ],
+    "actual_evidence": "Колёса свободны",
+    "status": "pending",
+    "reviewer_comment": null
+  }
+]

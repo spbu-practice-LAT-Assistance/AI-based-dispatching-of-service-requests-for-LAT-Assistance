@@ -1,0 +1,3114 @@
+{
+  "schema_version": 1,
+  "decisions_sha256": "c7b9d210d47989303e7ffd38b394be3808786c6253446c18ec2e7cd0eeb00118",
+  "method_version": "ms1.7.1-v1",
+  "method_sha256": "dc0f7869635875853a5d3654c9d6c6f24aa8c0cb8602e901e44af1c1c5fe3cab",
+  "corpus_sha256": "8fe10acac9ce25eae09b94367f27251814982f4427fea09f599d85507c602fba",
+  "objective_comparison_sha256": "3bad725031aa37c6dce5426c97d5b7e13538441f2407cda7cd12ed99d0464b08",
+  "approval_method": "ai_assisted_semantic_review_with_human_approval",
+  "total": 250,
+  "by_kind": {
+    "evidence": {
+      "total": 172,
+      "categories": {
+        "sufficient": {
+          "numerator": 154,
+          "denominator": 172,
+          "value": 0.8953488372093024
+        },
+        "partial_support": {
+          "numerator": 0,
+          "denominator": 172,
+          "value": 0.0
+        },
+        "insufficient": {
+          "numerator": 16,
+          "denominator": 172,
+          "value": 0.09302325581395349
+        },
+        "contradicted": {
+          "numerator": 2,
+          "denominator": 172,
+          "value": 0.011627906976744186
+        },
+        "human_decision": {
+          "numerator": 0,
+          "denominator": 172,
+          "value": 0.0
+        }
+      }
+    },
+    "free_text": {
+      "total": 55,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 6,
+          "denominator": 55,
+          "value": 0.10909090909090909
+        },
+        "partial_meaning": {
+          "numerator": 5,
+          "denominator": 55,
+          "value": 0.09090909090909091
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 55,
+          "value": 0.0
+        },
+        "omitted": {
+          "numerator": 38,
+          "denominator": 55,
+          "value": 0.6909090909090909
+        },
+        "unsupported_addition": {
+          "numerator": 6,
+          "denominator": 55,
+          "value": 0.10909090909090909
+        }
+      }
+    },
+    "card_free_text": {
+      "total": 23,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 12,
+          "denominator": 23,
+          "value": 0.5217391304347826
+        },
+        "partial_meaning": {
+          "numerator": 0,
+          "denominator": 23,
+          "value": 0.0
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 23,
+          "value": 0.0
+        },
+        "omitted": {
+          "numerator": 11,
+          "denominator": 23,
+          "value": 0.4782608695652174
+        },
+        "unsupported_addition": {
+          "numerator": 0,
+          "denominator": 23,
+          "value": 0.0
+        }
+      }
+    }
+  },
+  "by_dataset": {
+    "mock-development": {
+      "total": 38,
+      "by_kind": {
+        "evidence": {
+          "total": 28,
+          "categories": {
+            "sufficient": {
+              "numerator": 28,
+              "denominator": 28,
+              "value": 1.0
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            },
+            "contradicted": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 9,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 2,
+              "denominator": 9,
+              "value": 0.2222222222222222
+            },
+            "partial_meaning": {
+              "numerator": 1,
+              "denominator": 9,
+              "value": 0.1111111111111111
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 6,
+              "denominator": 9,
+              "value": 0.6666666666666666
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 1,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 1,
+              "denominator": 1,
+              "value": 1.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 23,
+        "bulk_approval": 15
+      },
+      "priority": 8,
+      "disputed": 1
+    },
+    "mock-evaluation": {
+      "total": 95,
+      "by_kind": {
+        "evidence": {
+          "total": 57,
+          "categories": {
+            "sufficient": {
+              "numerator": 56,
+              "denominator": 57,
+              "value": 0.9824561403508771
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 57,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 0,
+              "denominator": 57,
+              "value": 0.0
+            },
+            "contradicted": {
+              "numerator": 1,
+              "denominator": 57,
+              "value": 0.017543859649122806
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 57,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 28,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 4,
+              "denominator": 28,
+              "value": 0.14285714285714285
+            },
+            "partial_meaning": {
+              "numerator": 3,
+              "denominator": 28,
+              "value": 0.10714285714285714
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 21,
+              "denominator": 28,
+              "value": 0.75
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 28,
+              "value": 0.0
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 10,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 1,
+              "denominator": 10,
+              "value": 0.1
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 10,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 10,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 9,
+              "denominator": 10,
+              "value": 0.9
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 10,
+              "value": 0.0
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 36,
+        "bulk_approval": 59
+      },
+      "priority": 36,
+      "disputed": 6
+    },
+    "oracle": {
+      "total": 11,
+      "by_kind": {
+        "evidence": {
+          "total": 0,
+          "categories": {
+            "sufficient": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "insufficient": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "contradicted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            }
+          }
+        },
+        "free_text": {
+          "total": 0,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 11,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 11,
+              "denominator": 11,
+              "value": 1.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 0,
+        "bulk_approval": 11
+      },
+      "priority": 0,
+      "disputed": 0
+    },
+    "privacy": {
+      "total": 11,
+      "by_kind": {
+        "evidence": {
+          "total": 9,
+          "categories": {
+            "sufficient": {
+              "numerator": 8,
+              "denominator": 9,
+              "value": 0.8888888888888888
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "contradicted": {
+              "numerator": 1,
+              "denominator": 9,
+              "value": 0.1111111111111111
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 2,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 1,
+              "denominator": 2,
+              "value": 0.5
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 2,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 1,
+              "denominator": 2,
+              "value": 0.5
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 2,
+              "value": 0.0
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 0,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 4,
+        "bulk_approval": 7
+      },
+      "priority": 4,
+      "disputed": 1
+    },
+    "gigachat-development": {
+      "total": 51,
+      "by_kind": {
+        "evidence": {
+          "total": 42,
+          "categories": {
+            "sufficient": {
+              "numerator": 31,
+              "denominator": 42,
+              "value": 0.7380952380952381
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 42,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 11,
+              "denominator": 42,
+              "value": 0.2619047619047619
+            },
+            "contradicted": {
+              "numerator": 0,
+              "denominator": 42,
+              "value": 0.0
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 42,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 9,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 9,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 5,
+              "denominator": 9,
+              "value": 0.5555555555555556
+            },
+            "unsupported_addition": {
+              "numerator": 4,
+              "denominator": 9,
+              "value": 0.4444444444444444
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 0,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 0,
+              "value": null
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 23,
+        "bulk_approval": 28
+      },
+      "priority": 23,
+      "disputed": 4
+    },
+    "gigachat-evaluation": {
+      "total": 44,
+      "by_kind": {
+        "evidence": {
+          "total": 36,
+          "categories": {
+            "sufficient": {
+              "numerator": 31,
+              "denominator": 36,
+              "value": 0.8611111111111112
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 36,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 5,
+              "denominator": 36,
+              "value": 0.1388888888888889
+            },
+            "contradicted": {
+              "numerator": 0,
+              "denominator": 36,
+              "value": 0.0
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 36,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 7,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 7,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 5,
+              "denominator": 7,
+              "value": 0.7142857142857143
+            },
+            "unsupported_addition": {
+              "numerator": 2,
+              "denominator": 7,
+              "value": 0.2857142857142857
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 1,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 1,
+              "denominator": 1,
+              "value": 1.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 1,
+              "value": 0.0
+            }
+          }
+        }
+      },
+      "by_approval_mode": {
+        "individual_confirmation": 16,
+        "bulk_approval": 28
+      },
+      "priority": 16,
+      "disputed": 2
+    }
+  },
+  "by_approval_mode": {
+    "individual_confirmation": {
+      "total": 102,
+      "by_kind": {
+        "evidence": {
+          "total": 39,
+          "categories": {
+            "sufficient": {
+              "numerator": 21,
+              "denominator": 39,
+              "value": 0.5384615384615384
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 39,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 16,
+              "denominator": 39,
+              "value": 0.41025641025641024
+            },
+            "contradicted": {
+              "numerator": 2,
+              "denominator": 39,
+              "value": 0.05128205128205128
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 39,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 52,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 3,
+              "denominator": 52,
+              "value": 0.057692307692307696
+            },
+            "partial_meaning": {
+              "numerator": 5,
+              "denominator": 52,
+              "value": 0.09615384615384616
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 52,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 38,
+              "denominator": 52,
+              "value": 0.7307692307692307
+            },
+            "unsupported_addition": {
+              "numerator": 6,
+              "denominator": 52,
+              "value": 0.11538461538461539
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 11,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 11,
+              "denominator": 11,
+              "value": 1.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 11,
+              "value": 0.0
+            }
+          }
+        }
+      }
+    },
+    "bulk_approval": {
+      "total": 148,
+      "by_kind": {
+        "evidence": {
+          "total": 133,
+          "categories": {
+            "sufficient": {
+              "numerator": 133,
+              "denominator": 133,
+              "value": 1.0
+            },
+            "partial_support": {
+              "numerator": 0,
+              "denominator": 133,
+              "value": 0.0
+            },
+            "insufficient": {
+              "numerator": 0,
+              "denominator": 133,
+              "value": 0.0
+            },
+            "contradicted": {
+              "numerator": 0,
+              "denominator": 133,
+              "value": 0.0
+            },
+            "human_decision": {
+              "numerator": 0,
+              "denominator": 133,
+              "value": 0.0
+            }
+          }
+        },
+        "free_text": {
+          "total": 3,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 3,
+              "denominator": 3,
+              "value": 1.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 3,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 3,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 3,
+              "value": 0.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 3,
+              "value": 0.0
+            }
+          }
+        },
+        "card_free_text": {
+          "total": 12,
+          "categories": {
+            "meaning_preserved": {
+              "numerator": 12,
+              "denominator": 12,
+              "value": 1.0
+            },
+            "partial_meaning": {
+              "numerator": 0,
+              "denominator": 12,
+              "value": 0.0
+            },
+            "distorted": {
+              "numerator": 0,
+              "denominator": 12,
+              "value": 0.0
+            },
+            "omitted": {
+              "numerator": 0,
+              "denominator": 12,
+              "value": 0.0
+            },
+            "unsupported_addition": {
+              "numerator": 0,
+              "denominator": 12,
+              "value": 0.0
+            }
+          }
+        }
+      }
+    }
+  },
+  "by_path": {
+    "city": {
+      "evidence": {
+        "total": 13,
+        "categories": {
+          "sufficient": {
+            "numerator": 9,
+            "denominator": 13,
+            "value": 0.6923076923076923
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 13,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 3,
+            "denominator": 13,
+            "value": 0.23076923076923078
+          },
+          "contradicted": {
+            "numerator": 1,
+            "denominator": 13,
+            "value": 0.07692307692307693
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 13,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "equipment_requirements": {
+      "evidence": {
+        "total": 4,
+        "categories": {
+          "sufficient": {
+            "numerator": 4,
+            "denominator": 4,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 4,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 4,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 4,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 4,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "execution_conditions.access_restricted": {
+      "evidence": {
+        "total": 23,
+        "categories": {
+          "sufficient": {
+            "numerator": 22,
+            "denominator": 23,
+            "value": 0.9565217391304348
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 23,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 1,
+            "denominator": 23,
+            "value": 0.043478260869565216
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 23,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 23,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "execution_conditions.details": {
+      "evidence": {
+        "total": 6,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 6,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 8,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 2,
+            "denominator": 8,
+            "value": 0.25
+          },
+          "unsupported_addition": {
+            "numerator": 6,
+            "denominator": 8,
+            "value": 0.75
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 6,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 4,
+            "denominator": 6,
+            "value": 0.6666666666666666
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 2,
+            "denominator": 6,
+            "value": 0.3333333333333333
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          }
+        }
+      }
+    },
+    "execution_conditions.wheels_locked": {
+      "evidence": {
+        "total": 39,
+        "categories": {
+          "sufficient": {
+            "numerator": 38,
+            "denominator": 39,
+            "value": 0.9743589743589743
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 39,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 39,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 1,
+            "denominator": 39,
+            "value": 0.02564102564102564
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 39,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "issue_description": {
+      "evidence": {
+        "total": 11,
+        "categories": {
+          "sufficient": {
+            "numerator": 11,
+            "denominator": 11,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 11,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 11,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 47,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 6,
+            "denominator": 47,
+            "value": 0.1276595744680851
+          },
+          "partial_meaning": {
+            "numerator": 5,
+            "denominator": 47,
+            "value": 0.10638297872340426
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 47,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 36,
+            "denominator": 47,
+            "value": 0.7659574468085106
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 47,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 17,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 8,
+            "denominator": 17,
+            "value": 0.47058823529411764
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 17,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 17,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 9,
+            "denominator": 17,
+            "value": 0.5294117647058824
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 17,
+            "value": 0.0
+          }
+        }
+      }
+    },
+    "issue_type": {
+      "evidence": {
+        "total": 12,
+        "categories": {
+          "sufficient": {
+            "numerator": 12,
+            "denominator": 12,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "service_type": {
+      "evidence": {
+        "total": 38,
+        "categories": {
+          "sufficient": {
+            "numerator": 37,
+            "denominator": 38,
+            "value": 0.9736842105263158
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 38,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 1,
+            "denominator": 38,
+            "value": 0.02631578947368421
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 38,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 38,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "vehicle_brand": {
+      "evidence": {
+        "total": 7,
+        "categories": {
+          "sufficient": {
+            "numerator": 7,
+            "denominator": 7,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 7,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 7,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "vehicle_category": {
+      "evidence": {
+        "total": 8,
+        "categories": {
+          "sufficient": {
+            "numerator": 5,
+            "denominator": 8,
+            "value": 0.625
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 3,
+            "denominator": 8,
+            "value": 0.375
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "vehicle_model": {
+      "evidence": {
+        "total": 8,
+        "categories": {
+          "sufficient": {
+            "numerator": 7,
+            "denominator": 8,
+            "value": 0.875
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 1,
+            "denominator": 8,
+            "value": 0.125
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 8,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "vehicle_year": {
+      "evidence": {
+        "total": 3,
+        "categories": {
+          "sufficient": {
+            "numerator": 2,
+            "denominator": 3,
+            "value": 0.6666666666666666
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 3,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 1,
+            "denominator": 3,
+            "value": 0.3333333333333333
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 3,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 3,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    }
+  },
+  "by_issue_tag": {
+    "detail": {
+      "evidence": {
+        "total": 0,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "free_text": {
+        "total": 6,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 1,
+            "denominator": 6,
+            "value": 0.16666666666666666
+          },
+          "partial_meaning": {
+            "numerator": 5,
+            "denominator": 6,
+            "value": 0.8333333333333334
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "negation": {
+      "evidence": {
+        "total": 1,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "noncanonical": {
+      "evidence": {
+        "total": 6,
+        "categories": {
+          "sufficient": {
+            "numerator": 6,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "none": {
+      "evidence": {
+        "total": 146,
+        "categories": {
+          "sufficient": {
+            "numerator": 146,
+            "denominator": 146,
+            "value": 1.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 146,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 146,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 146,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 146,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 5,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 5,
+            "denominator": 5,
+            "value": 1.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 12,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 12,
+            "denominator": 12,
+            "value": 1.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 12,
+            "value": 0.0
+          }
+        }
+      }
+    },
+    "omission": {
+      "evidence": {
+        "total": 0,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "free_text": {
+        "total": 34,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 34,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 34,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 34,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 34,
+            "denominator": 34,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 34,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 9,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 9,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 9,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 9,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 9,
+            "denominator": 9,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 9,
+            "value": 0.0
+          }
+        }
+      }
+    },
+    "privacy_instruction": {
+      "evidence": {
+        "total": 2,
+        "categories": {
+          "sufficient": {
+            "numerator": 1,
+            "denominator": 2,
+            "value": 0.5
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "contradicted": {
+            "numerator": 1,
+            "denominator": 2,
+            "value": 0.5
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 1,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "readiness": {
+      "evidence": {
+        "total": 5,
+        "categories": {
+          "sufficient": {
+            "numerator": 1,
+            "denominator": 5,
+            "value": 0.2
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 4,
+            "denominator": 5,
+            "value": 0.8
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 2,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 2,
+            "denominator": 2,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 2,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 2,
+            "denominator": 2,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 2,
+            "value": 0.0
+          }
+        }
+      }
+    },
+    "service": {
+      "evidence": {
+        "total": 1,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "vehicle": {
+      "evidence": {
+        "total": 5,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 5,
+            "denominator": 5,
+            "value": 1.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 5,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 1,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 1,
+            "denominator": 1,
+            "value": 1.0
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 1,
+            "value": 0.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    },
+    "wrong_field": {
+      "evidence": {
+        "total": 6,
+        "categories": {
+          "sufficient": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "partial_support": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "insufficient": {
+            "numerator": 6,
+            "denominator": 6,
+            "value": 1.0
+          },
+          "contradicted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "human_decision": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          }
+        }
+      },
+      "free_text": {
+        "total": 6,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 6,
+            "value": 0.0
+          },
+          "unsupported_addition": {
+            "numerator": 6,
+            "denominator": 6,
+            "value": 1.0
+          }
+        }
+      },
+      "card_free_text": {
+        "total": 0,
+        "categories": {
+          "meaning_preserved": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "partial_meaning": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "distorted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "omitted": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          },
+          "unsupported_addition": {
+            "numerator": 0,
+            "denominator": 0,
+            "value": null
+          }
+        }
+      }
+    }
+  },
+  "priority": {
+    "evidence": {
+      "total": 26,
+      "categories": {
+        "sufficient": {
+          "numerator": 8,
+          "denominator": 26,
+          "value": 0.3076923076923077
+        },
+        "partial_support": {
+          "numerator": 0,
+          "denominator": 26,
+          "value": 0.0
+        },
+        "insufficient": {
+          "numerator": 16,
+          "denominator": 26,
+          "value": 0.6153846153846154
+        },
+        "contradicted": {
+          "numerator": 2,
+          "denominator": 26,
+          "value": 0.07692307692307693
+        },
+        "human_decision": {
+          "numerator": 0,
+          "denominator": 26,
+          "value": 0.0
+        }
+      }
+    },
+    "free_text": {
+      "total": 50,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 1,
+          "denominator": 50,
+          "value": 0.02
+        },
+        "partial_meaning": {
+          "numerator": 5,
+          "denominator": 50,
+          "value": 0.1
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 50,
+          "value": 0.0
+        },
+        "omitted": {
+          "numerator": 38,
+          "denominator": 50,
+          "value": 0.76
+        },
+        "unsupported_addition": {
+          "numerator": 6,
+          "denominator": 50,
+          "value": 0.12
+        }
+      }
+    },
+    "card_free_text": {
+      "total": 11,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 0,
+          "denominator": 11,
+          "value": 0.0
+        },
+        "partial_meaning": {
+          "numerator": 0,
+          "denominator": 11,
+          "value": 0.0
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 11,
+          "value": 0.0
+        },
+        "omitted": {
+          "numerator": 11,
+          "denominator": 11,
+          "value": 1.0
+        },
+        "unsupported_addition": {
+          "numerator": 0,
+          "denominator": 11,
+          "value": 0.0
+        }
+      }
+    }
+  },
+  "disputed": {
+    "evidence": {
+      "total": 5,
+      "categories": {
+        "sufficient": {
+          "numerator": 2,
+          "denominator": 5,
+          "value": 0.4
+        },
+        "partial_support": {
+          "numerator": 0,
+          "denominator": 5,
+          "value": 0.0
+        },
+        "insufficient": {
+          "numerator": 2,
+          "denominator": 5,
+          "value": 0.4
+        },
+        "contradicted": {
+          "numerator": 1,
+          "denominator": 5,
+          "value": 0.2
+        },
+        "human_decision": {
+          "numerator": 0,
+          "denominator": 5,
+          "value": 0.0
+        }
+      }
+    },
+    "free_text": {
+      "total": 9,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 1,
+          "denominator": 9,
+          "value": 0.1111111111111111
+        },
+        "partial_meaning": {
+          "numerator": 5,
+          "denominator": 9,
+          "value": 0.5555555555555556
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 9,
+          "value": 0.0
+        },
+        "omitted": {
+          "numerator": 0,
+          "denominator": 9,
+          "value": 0.0
+        },
+        "unsupported_addition": {
+          "numerator": 3,
+          "denominator": 9,
+          "value": 0.3333333333333333
+        }
+      }
+    },
+    "card_free_text": {
+      "total": 0,
+      "categories": {
+        "meaning_preserved": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "partial_meaning": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "distorted": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "omitted": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        },
+        "unsupported_addition": {
+          "numerator": 0,
+          "denominator": 0,
+          "value": null
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,165 @@
+[
+  {
+    "case_id": "m1-009",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Погнут диск",
+    "actual_value": "Погнут диск",
+    "reference_quotes": [
+      "погнут диск"
+    ],
+    "actual_evidence": "погнут диск",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-035",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Двигатель троит и глохнет",
+    "actual_value": "Двигатель троит и глохнет",
+    "reference_quotes": [
+      "Двигатель троит и глохнет"
+    ],
+    "actual_evidence": "Двигатель троит и глохнет",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-050",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Индикатор температуры красный",
+    "actual_value": "Индикатор температуры красный",
+    "reference_quotes": [
+      "индикатор температуры красный"
+    ],
+    "actual_evidence": "индикатор температуры красный",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-051",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Заледенела крышка лючка",
+    "actual_value": "Заледенела крышка лючка",
+    "reference_quotes": [
+      "Заледенела крышка лючка"
+    ],
+    "actual_evidence": "Заледенела крышка лючка",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-058",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Сломалась защёлка крышки капота",
+    "actual_value": "Сломалась защёлка крышки капота",
+    "reference_quotes": [
+      "Сломалась защёлка крышки капота"
+    ],
+    "actual_evidence": "Сломалась защёлка крышки капота",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-063",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "execution_conditions.details",
+    "expected_value": "Ворота закрыты на ремонт",
+    "actual_value": "Ворота закрыты на ремонт",
+    "reference_quotes": [
+      "Ворота закрыты на ремонт"
+    ],
+    "actual_evidence": "Ворота закрыты на ремонт",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-066",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "execution_conditions.details",
+    "expected_value": "Габаритный проезд ограничен",
+    "actual_value": "Габаритный проезд ограничен",
+    "reference_quotes": [],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-067",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Заглохла после металлического скрежета",
+    "actual_value": "Заглохла после металлического скрежета",
+    "reference_quotes": [
+      "заглохла после металлического скрежета"
+    ],
+    "actual_evidence": "заглохла после металлического скрежета",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-072",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "execution_conditions.details",
+    "expected_value": "На пути к машине высокий порог",
+    "actual_value": "На пути к машине высокий порог",
+    "reference_quotes": [
+      "на пути к машине высокий порог"
+    ],
+    "actual_evidence": "на пути к машине высокий порог",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-073",
+    "split": "evaluation",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Дверь заклинило механически",
+    "actual_value": "Дверь заклинило механически",
+    "reference_quotes": [
+      "Дверь заклинило механически"
+    ],
+    "actual_evidence": "Дверь заклинило механически",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-087",
+    "split": "development",
+    "provider": "oracle",
+    "kind": "card_free_text",
+    "path": "issue_description",
+    "expected_value": "Двигатель после хлопка заглох",
+    "actual_value": "Двигатель после хлопка заглох",
+    "reference_quotes": [
+      "двигатель после хлопка заглох"
+    ],
+    "actual_evidence": "двигатель после хлопка заглох",
+    "status": "pending",
+    "reviewer_comment": null
+  }
+]

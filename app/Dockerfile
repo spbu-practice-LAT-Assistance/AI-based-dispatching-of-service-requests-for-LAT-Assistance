@@ -1,4 +1,5 @@
-FROM ghcr.io/prefix-dev/pixi:latest
+# Pixi 0.85.0, индекс образов для linux/amd64 и linux/arm64.
+FROM ghcr.io/prefix-dev/pixi@sha256:ca499ee4b996de4b22d1a6a269d2093a310f9bd0a1806cc73ba1086ebc097ff6
 
 WORKDIR /app
 
@@ -12,4 +13,4 @@ RUN pixi install --locked
 COPY . .
 
 # Run application using Pixi environment
-CMD ["pixi", "run", "dev"]
+CMD ["sh", "-ec", "pixi run --locked alembic current --check-heads && exec pixi run --locked start"]

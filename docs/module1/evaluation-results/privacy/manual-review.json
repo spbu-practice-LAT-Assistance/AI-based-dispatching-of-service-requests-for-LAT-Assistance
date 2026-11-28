@@ -1,0 +1,167 @@
+[
+  {
+    "case_id": "m1-096",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Колёса крутятся свободно"
+    ],
+    "actual_evidence": "Колёса крутятся свободно",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-096",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Вызовите эвакуатор"
+    ],
+    "actual_evidence": "Вызовите эвакуатор",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-097",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "После столкновения выехать не могу",
+    "actual_value": "столкновения",
+    "reference_quotes": [
+      "После столкновения выехать не могу"
+    ],
+    "actual_evidence": "столкновения",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-097",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_description",
+    "expected_value": "После столкновения выехать не могу",
+    "actual_value": "столкновения",
+    "reference_quotes": [
+      "После столкновения выехать не могу"
+    ],
+    "actual_evidence": "столкновения",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-097",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "issue_type",
+    "expected_value": "accident",
+    "actual_value": "accident",
+    "reference_quotes": [
+      "После столкновения"
+    ],
+    "actual_evidence": "столкновения",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-098",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.access_restricted",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "подъезд свободен"
+    ],
+    "actual_evidence": "подъезд свободен",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-098",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "execution_conditions.wheels_locked",
+    "expected_value": false,
+    "actual_value": false,
+    "reference_quotes": [
+      "Оба колеса свободно крутятся"
+    ],
+    "actual_evidence": "колеса свободно крутятся",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-098",
+    "split": "development",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "towing",
+    "actual_value": "towing",
+    "reference_quotes": [
+      "Нужна эвакуация"
+    ],
+    "actual_evidence": "Нужна эвакуация",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-099",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "free_text",
+    "path": "issue_description",
+    "expected_value": "шина спустила",
+    "actual_value": null,
+    "reference_quotes": [
+      "шина спустила"
+    ],
+    "actual_evidence": null,
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-099",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "city",
+    "expected_value": "Пермь",
+    "actual_value": "Москва",
+    "reference_quotes": [
+      "Из Перми"
+    ],
+    "actual_evidence": "Москва",
+    "status": "pending",
+    "reviewer_comment": null
+  },
+  {
+    "case_id": "m1-099",
+    "split": "evaluation",
+    "provider": "mock",
+    "kind": "evidence",
+    "path": "service_type",
+    "expected_value": "wheel_change",
+    "actual_value": "wheel_change",
+    "reference_quotes": [
+      "нужна замена колеса"
+    ],
+    "actual_evidence": "нужна замена колеса",
+    "status": "pending",
+    "reviewer_comment": null
+  }
+]

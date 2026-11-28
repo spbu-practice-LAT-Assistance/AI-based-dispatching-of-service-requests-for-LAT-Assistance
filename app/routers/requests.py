@@ -4,13 +4,17 @@ import uuid
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from pydantic import ValidationError
 from sqlalchemy import func, select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import database
+from config import settings
 from database import get_db
+from models import Customer
 from models.request import Priority, RequestStatus, ServiceRequest, SourceChannel
 from schemas.request import (
-    ContractorAssignment,
     PriorityEnum,
     RequestStatusEnum,
     ServiceRequestCreate,
@@ -19,10 +23,70 @@ from schemas.request import (
     ServiceRequestUpdate,
     SourceChannelEnum,
 )
-from services.mock_dispatch import select_contractor
-from services.mock_nlp import parse_request_text
+from services.nlp import NLPConfigurationError, NLPInvalidResult, NLPProviderUnavailable, NLPTimeout
+from services.request_dispatch import DispatchCode, dispatch_already_started
+from services.request_extraction import extract_request_nlp
+from services.request_history import record_status_transition
+from services.request_intake import (
+    ConfirmedInputConflict, clear_validation, prepare_input_changes, structured_sources,
+)
+from services.request_processing import (
+    ProcessingAttemptConflict, ProcessingFailure, ProcessingRequestNotFound, ProcessingResultInvalid,
+    ProcessingStorageUnavailable, RequestProcessingService,
+)
 
 router = APIRouter(prefix="/api/v1/requests", tags=["Заявки"])
+
+EDITABLE_STATUSES = frozenset({
+    RequestStatus.NEW, RequestStatus.NEEDS_CLARIFICATION, RequestStatus.PROCESSING_ERROR, RequestStatus.PARSED,
+})
+CANCELLABLE_STATUSES = EDITABLE_STATUSES | {RequestStatus.PARSING}
+REGISTRATION_FIELDS = (
+    "raw_text", "service_type", "issue_type", "issue_description",
+    "location_lat", "location_lon", "destination_lat", "destination_lon",
+)
+PARSE_FAILURES = {
+    NLPTimeout: (ProcessingFailure.PROVIDER_TIMEOUT, 503),
+    NLPProviderUnavailable: (ProcessingFailure.PROVIDER_UNAVAILABLE, 503),
+    NLPInvalidResult: (ProcessingFailure.INVALID_NLP_RESULT, 502),
+    NLPConfigurationError: (ProcessingFailure.NLP_CONFIGURATION_ERROR, 503),
+    ProcessingResultInvalid: (ProcessingFailure.VALIDATION_ERROR, 502),
+}
+PARSE_FAILURE_TYPES = tuple(PARSE_FAILURES)
+
+
+async def load_request(db: AsyncSession, request_id: uuid.UUID, *, lock: bool = False) -> ServiceRequest:
+    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
+    if lock:
+        stmt = stmt.with_for_update()
+    request = await db.scalar(stmt)
+    if request is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Заявка с id={request_id} не найдена",
+        )
+    return request
+
+
+async def check_customer(db: AsyncSession, customer_id: uuid.UUID | None) -> None:
+    if customer_id is not None and await db.get(Customer, customer_id) is None:
+        raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="customer_not_found")
+
+
+async def flush_request(db: AsyncSession, request: ServiceRequest) -> ServiceRequest:
+    try:
+        await db.flush()
+    except IntegrityError as exc:
+        driver_error = exc.orig.__cause__
+        constraint = getattr(driver_error, "constraint_name", None)
+        sqlstate = getattr(exc.orig, "sqlstate", None)
+        if (sqlstate, constraint) == ("23505", "service_requests_external_id_key"):
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="external_id_conflict") from exc
+        if (sqlstate, constraint) == ("23503", "fk_service_requests_customer_id_customers"):
+            raise HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_CONTENT, detail="customer_not_found") from exc
+        raise
+    await db.refresh(request)
+    return request
 
 
 @router.post(
@@ -33,31 +97,22 @@ router = APIRouter(prefix="/api/v1/requests", tags=["Заявки"])
 )
 async def create_request(
     payload: ServiceRequestCreate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> Any:
-    """Создание новой заявки с исходным текстом и контактами клиента."""
-    request_obj = ServiceRequest(
-        raw_text=payload.raw_text,
-        client_name=payload.client_name,
-        client_phone=payload.client_phone,
-        source_channel=SourceChannel(payload.source_channel.value),
-        priority=Priority(payload.priority.value),
-        status=RequestStatus.NEW,
-        vehicle_brand=payload.vehicle_brand,
-        vehicle_model=payload.vehicle_model,
-        vehicle_year=payload.vehicle_year,
-        vehicle_license_plate=payload.vehicle_license_plate,
-        issue_type=payload.issue_type,
-        issue_description=payload.issue_description,
-        location_lat=payload.location_lat,
-        location_lon=payload.location_lon,
-        location_address=payload.location_address,
-        external_id=payload.external_id,
-    )
+    """Регистрирует обращение и исходное событие истории."""
+    await check_customer(db, payload.customer_id)
+    supplied = payload.model_dump(exclude_unset=True)
+    if "external_id" in supplied:
+        supplied["external_id"] = payload.external_id or None
+    values = {
+        **supplied,
+        "source_channel": SourceChannel(payload.source_channel.value),
+        "priority": Priority(payload.priority.value),
+    }
+    request_obj = ServiceRequest(**values, revision=1, field_sources=structured_sources({}, supplied, 1))
     db.add(request_obj)
-    await db.flush()
-    await db.refresh(request_obj)
-    return request_obj
+    await record_status_transition(db, request_obj, RequestStatus.NEW, "request_created")
+    return await flush_request(db, request_obj)
 
 
 @router.get(
@@ -122,16 +177,15 @@ async def list_requests(
 
     total = (await db.execute(count_query)).scalar() or 0
 
-    query = query.order_by(ServiceRequest.created_at.desc()).offset((page - 1) * size).limit(size)
+    query = (
+        query.order_by(ServiceRequest.created_at.desc(), ServiceRequest.id.desc())
+        .offset((page - 1) * size)
+        .limit(size)
+    )
     result = await db.execute(query)
     items = result.scalars().all()
 
-    return ServiceRequestListResponse(
-        items=list(items),
-        total=total,
-        page=page,
-        size=size,
-    )
+    return {"items": list(items), "total": total, "page": page, "size": size}
 
 
 @router.get(
@@ -144,15 +198,7 @@ async def get_request(
     db: AsyncSession = Depends(get_db),
 ) -> Any:
     """Получение одной заявки по UUID."""
-    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
-    result = await db.execute(stmt)
-    req = result.scalar_one_or_none()
-    if not req:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Заявка с id={request_id} не найдена",
-        )
-    return req
+    return await load_request(db, request_id)
 
 
 @router.patch(
@@ -163,30 +209,55 @@ async def get_request(
 async def update_request(
     request_id: uuid.UUID,
     payload: ServiceRequestUpdate,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> Any:
-    """Обновление атрибутов заявки (статус, контакты, машина, заметки оператора)."""
-    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
-    result = await db.execute(stmt)
-    req = result.scalar_one_or_none()
-    if not req:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Заявка с id={request_id} не найдена",
-        )
+    """Объединяет уточнение с текущей карточкой под блокировкой заявки."""
+    req = await load_request(db, request_id, lock=True)
+    if payload.expected_revision is not None and payload.expected_revision != req.revision:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="revision_conflict")
+    if req.status not in EDITABLE_STATUSES or req.assigned_contractor_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_editable")
 
-    update_data = payload.model_dump(exclude_unset=True)
-    for field, val in update_data.items():
-        if field == "status" and val is not None:
-            req.status = RequestStatus(val)
-        elif field == "priority" and val is not None:
-            req.priority = Priority(val)
-        else:
-            setattr(req, field, val)
+    proposed = payload.model_dump(exclude_unset=True)
+    operator_notes = proposed.pop("operator_notes", req.operator_notes)
+    try:
+        changes, sources = prepare_input_changes(req, proposed)
+    except ConfirmedInputConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="operator_confirmed_conflict") from exc
+    sources_changed = sources != (req.field_sources or {})
+    if not changes and not sources_changed and operator_notes == req.operator_notes:
+        return req
+    if changes or sources_changed:
+        registration = {field: changes.get(field, getattr(req, field)) for field in REGISTRATION_FIELDS}
+        if registration["service_type"] is None and "service_type" not in proposed:
+            service_source = sources.get("service_type", {})
+            if service_source.get("cleared") is not True:
+                registration["service_type"] = service_source.get("original_value")
+        try:
+            ServiceRequestCreate(source_channel=req.source_channel.value, **registration)
+        except ValidationError as exc:
+            raise HTTPException(
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
+                detail={
+                    "code": "invalid_request_input",
+                    "errors": exc.errors(include_url=False, include_context=False, include_input=False),
+                },
+            ) from exc
+        if "customer_id" in changes:
+            await check_customer(db, changes["customer_id"])
 
-    await db.flush()
-    await db.refresh(req)
-    return req
+        for field, value in changes.items():
+            setattr(req, field, Priority(value) if field == "priority" else value)
+        req.revision += 1
+        req.parsed_data = None
+        req.ai_confidence_score = None
+        clear_validation(req)
+        await record_status_transition(db, req, RequestStatus.NEW, "input_updated")
+
+    if sources_changed:
+        req.field_sources = sources
+    req.operator_notes = operator_notes
+    return await flush_request(db, req)
 
 
 @router.delete(
@@ -196,94 +267,62 @@ async def update_request(
 )
 async def cancel_request(
     request_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
+    db: AsyncSession = Depends(get_db, scope="function"),
 ) -> Any:
-    """Мягкое удаление — перевод заявки в статус CANCELLED."""
-    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
-    result = await db.execute(stmt)
-    req = result.scalar_one_or_none()
-    if not req:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Заявка с id={request_id} не найдена",
-        )
-
-    req.status = RequestStatus.CANCELLED
-    await db.flush()
-    await db.refresh(req)
-    return req
+    """Отменяет заявку до передачи в диспетчеризацию."""
+    req = await load_request(db, request_id, lock=True)
+    if req.status == RequestStatus.CANCELLED:
+        return req
+    if req.status not in CANCELLABLE_STATUSES or req.assigned_contractor_id is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="request_not_cancellable")
+    clear_validation(req)
+    await record_status_transition(db, req, RequestStatus.CANCELLED, "request_cancelled")
+    return await flush_request(db, req)
 
 
 @router.post(
     "/{request_id}/parse",
     response_model=ServiceRequestResponse,
-    summary="Запуск mock NLP-парсинга текста заявки (симуляция GigaChat)",
+    summary="Разобрать заявку и проверить готовность",
+    responses={404: {"description": "Заявка отсутствует"}, 409: {"description": "Конфликт обработки"},
+               502: {"description": "Некорректный результат обработки"}, 503: {"description": "Сервис недоступен"}},
 )
-async def parse_request_nlp(
-    request_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-) -> Any:
-    """Извлечение структурированных сущностей из свободного текста обращения."""
-    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
-    result = await db.execute(stmt)
-    req = result.scalar_one_or_none()
-    if not req:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Заявка с id={request_id} не найдена",
-        )
-
-    parsed_info, confidence = parse_request_text(req.raw_text)
-    req.parsed_data = parsed_info.model_dump()
-    req.ai_confidence_score = confidence
-    req.status = RequestStatus.PARSED
-
-    # Если в заявке не были заполнены поля, обогащаем их из parsed_data
-    if not req.vehicle_brand and parsed_info.vehicle_brand:
-        req.vehicle_brand = parsed_info.vehicle_brand
-    if not req.vehicle_model and parsed_info.vehicle_model:
-        req.vehicle_model = parsed_info.vehicle_model
-    if not req.issue_type and parsed_info.issue_type:
-        req.issue_type = parsed_info.issue_type
-    if not req.issue_description and parsed_info.issue_details:
-        req.issue_description = parsed_info.issue_details
-    if not req.location_address and parsed_info.city:
-        req.location_address = parsed_info.city
-
-    await db.flush()
-    await db.refresh(req)
-    return req
+async def parse_request_nlp(request_id: uuid.UUID) -> ServiceRequestResponse:
+    timeout = settings.GIGACHAT_TIMEOUT_SECONDS
+    # Keep a valid attempt deadline even if the adapter will reject its own configuration.
+    nlp_timeout = timeout if settings.NLP_PROVIDER == "gigachat" and 0 < timeout <= 120 else 20
+    processing = RequestProcessingService(database.async_session, nlp_timeout_seconds=nlp_timeout)
+    try:
+        attempt = await processing.start_attempt(request_id)
+        try:
+            result = await extract_request_nlp(attempt.raw_text, revision=attempt.key.revision, settings=settings)
+            return await processing.finish_attempt(attempt.key, result)
+        except PARSE_FAILURE_TYPES as exc:
+            failure, http_code = next(policy for error, policy in PARSE_FAILURES.items() if isinstance(exc, error))
+            await processing.fail_attempt(attempt.key, failure)
+            raise HTTPException(status_code=http_code, detail=failure.value) from None
+    except ProcessingRequestNotFound as exc:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.code) from None
+    except ProcessingAttemptConflict as exc:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=exc.code.value) from None
+    except ProcessingStorageUnavailable as exc:
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.code) from None
 
 
 @router.post(
     "/{request_id}/assign",
-    response_model=ServiceRequestResponse,
-    summary="Запуск подбора исполнителя (симуляция CatBoost/OR-Tools)",
+    status_code=status.HTTP_409_CONFLICT,
+    responses={
+        404: {"description": "Заявка отсутствует"},
+        409: {"description": "Назначение недоступно или диспетчеризация уже начата"},
+    },
+    summary="Проверка доступности назначения",
 )
 async def assign_contractor_endpoint(
     request_id: uuid.UUID,
     db: AsyncSession = Depends(get_db),
-) -> Any:
-    """Подбор подрядчика для выполнения заявки и назначение."""
-    stmt = select(ServiceRequest).where(ServiceRequest.id == request_id)
-    result = await db.execute(stmt)
-    req = result.scalar_one_or_none()
-    if not req:
-        raise HTTPException(
-            status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Заявка с id={request_id} не найдена",
-        )
-
-    assignment: ContractorAssignment = select_contractor()
-    req.assigned_contractor_id = assignment.contractor_id
-    req.estimated_arrival_minutes = assignment.estimated_arrival_minutes
-    req.status = RequestStatus.ASSIGNED
-
-    if req.operator_notes:
-        req.operator_notes += f"\nНазначен: {assignment.contractor_name} (Рейтинг: {assignment.rating}, Расстояние: {assignment.distance_km} км)"
-    else:
-        req.operator_notes = f"Назначен: {assignment.contractor_name} (Рейтинг: {assignment.rating}, Расстояние: {assignment.distance_km} км)"
-
-    await db.flush()
-    await db.refresh(req)
-    return req
+) -> None:
+    """Keeps assignment disabled until a Module 2 receiver is connected."""
+    request = await load_request(db, request_id)
+    code = DispatchCode.ALREADY_STARTED if dispatch_already_started(request) else DispatchCode.NOT_READY
+    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=code.value)
