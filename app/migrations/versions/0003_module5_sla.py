@@ -1,4 +1,7 @@
-"""Модуль 5: SLA-случаи контроля сроков ответа и назначения."""
+"""Модуль 5: SLA-случаи контроля сроков ответа и назначения.
+
+Причины эскалации соответствуют контракту SlaServiceProtocol с модулем 2.
+"""
 
 import sqlalchemy as sa
 from alembic import op
@@ -20,8 +23,8 @@ def upgrade():
         name="sla_stage", create_type=False,
     )
     sla_violation_reason = postgresql.ENUM(
-        "contractor_rejected", "response_timeout", "response_overdue",
-        "no_candidates", "assignment_window_expired",
+        "no_eligible_contractors", "needs_clarification", "no_route",
+        "provider_error", "candidates_exhausted", "sla_window_expired",
         name="sla_violation_reason", create_type=False,
     )
     sla_case_state.create(op.get_bind(), checkfirst=True)
@@ -36,6 +39,7 @@ def upgrade():
         sa.Column("stage", sla_stage, nullable=False),
         sa.Column("deadline", sa.DateTime(timezone=True), nullable=False),
         sa.Column("violation_reason", sla_violation_reason),
+        sa.Column("details", postgresql.JSONB(none_as_null=True)),
         sa.Column("created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()),
         sa.Column("escalated_at", sa.DateTime(timezone=True)),
         sa.Column("closed_at", sa.DateTime(timezone=True)),

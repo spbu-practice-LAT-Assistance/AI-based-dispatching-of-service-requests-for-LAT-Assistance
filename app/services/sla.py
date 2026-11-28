@@ -1,17 +1,18 @@
-"""Модуль 5: контроль сроков ответа и назначения заявки (SLA).
+"""Модуль 5: контроль SLA по контракту SlaServiceProtocol с модулем 2.
 
-Дедлайн хранится в поле SlaCase.deadline, поэтому контроль не зависит
-от состояния процесса: после перезапуска приложения просроченные случаи
-выбираются из базы заново.
+Модуль 2 владеет порогами (DISPATCH_SLA_WINDOW_SECONDS, DISPATCH_ATTEMPT_TIMEOUT_SECONDS)
+и передаёт дедлайны с событиями. Этот модуль хранит SlaCase и жизненный цикл
+контроля. Дедлайн хранится в базе, поэтому контроль восстанавливается
+после перезапуска приложения без таймеров в памяти.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
+from typing import Any
 from uuid import UUID
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from config import Settings
 from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
 
 
@@ -20,34 +21,89 @@ def utcnow() -> datetime:
     return datetime.now(timezone.utc)
 
 
-def deadline_for(stage: SlaStage, now: datetime, settings: Settings) -> datetime:
-    """Дедлайн этапа по конфигурации: ответ исполнителя или общее окно назначения."""
-    timeout = (
-        settings.SLA_RESPONSE_TIMEOUT_SECONDS
-        if stage == SlaStage.RESPONSE
-        else settings.SLA_ASSIGNMENT_WINDOW_SECONDS
-    )
-    return now + timedelta(seconds=timeout)
-
-
 def is_overdue(case: SlaCase, now: datetime) -> bool:
     """Срок нарушен, если текущее время достигло дедлайна (включительно)."""
     return now >= case.deadline
 
 
-async def open_case(
+async def _latest_open_case(db: AsyncSession, request_id: UUID) -> SlaCase | None:
+    result = await db.scalars(
+        select(SlaCase)
+        .where(SlaCase.request_id == request_id, SlaCase.state == SlaCaseState.OPEN)
+        .order_by(SlaCase.created_at.desc())
+        .limit(1)
+    )
+    return result.first()
+
+
+async def start_control(
     db: AsyncSession,
     request_id: UUID,
     stage: SlaStage,
-    now: datetime,
-    settings: Settings,
+    deadline: datetime,
 ) -> SlaCase:
-    """Открывает SLA-случай для этапа заявки (событие от модуля 2)."""
+    """Фиксирует начало контроля срока: дедлайн передаёт модуль 2.
+
+    Повторный вызов для той же заявки возвращает уже открытый случай
+    вместо создания дубликата.
+    """
+    existing = await _latest_open_case(db, request_id)
+    if existing is not None:
+        return existing
     case = SlaCase(
         request_id=request_id,
         stage=stage,
         state=SlaCaseState.OPEN,
-        deadline=deadline_for(stage, now, settings),
+        deadline=deadline,
+    )
+    db.add(case)
+    return case
+
+
+async def close_control(db: AsyncSession, request_id: UUID, now: datetime) -> SlaCase:
+    """Закрывает контроль при успешном назначении без нарушения."""
+    case = await _latest_open_case(db, request_id)
+    if case is None:
+        raise LookupError(f"Нет открытого SLA-случая для заявки {request_id}")
+    case.state = SlaCaseState.RESOLVED
+    case.closed_at = now
+    return case
+
+
+async def register_escalation(
+    db: AsyncSession,
+    request_id: UUID,
+    stage: SlaStage,
+    deadline: datetime,
+    reason: SlaViolationReason,
+    details: dict[str, Any] | None,
+    now: datetime,
+) -> SlaCase:
+    """Регистрирует эскалацию SlaCase по контракту с модулем 2.
+
+    Повторная регистрация с той же причиной возвращает существующий
+    случай вместо создания дубликата.
+    """
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.request_id == request_id,
+            SlaCase.violation_reason == reason,
+            SlaCase.state == SlaCaseState.ESCALATED,
+        )
+        .limit(1)
+    )
+    existing = result.first()
+    if existing is not None:
+        return existing
+    case = SlaCase(
+        request_id=request_id,
+        stage=stage,
+        state=SlaCaseState.ESCALATED,
+        deadline=deadline,
+        violation_reason=reason,
+        details=details,
+        escalated_at=now,
     )
     db.add(case)
     return case
@@ -68,29 +124,3 @@ async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
         .order_by(SlaCase.deadline)
     )
     return list(result)
-
-
-def violate(case: SlaCase, reason: SlaViolationReason) -> None:
-    """Фиксирует нарушение: состояние violated с причиной отклонения."""
-    if case.state != SlaCaseState.OPEN:
-        raise ValueError(f"Нарушение фиксируется только для открытого случая, получено: {case.state.value}")
-    case.state = SlaCaseState.VIOLATED
-    case.violation_reason = reason
-
-
-def escalate(case: SlaCase, now: datetime) -> None:
-    """Переводит нарушенный случай в эскалацию (повторный подбор или оператор)."""
-    if case.state != SlaCaseState.VIOLATED:
-        raise ValueError(f"Эскалация возможна только после нарушения, получено: {case.state.value}")
-    if case.violation_reason is None:
-        raise ValueError("Эскалация без причины отклонения запрещена")
-    case.state = SlaCaseState.ESCALATED
-    case.escalated_at = now
-
-
-def resolve(case: SlaCase, now: datetime) -> None:
-    """Закрывает случай без нарушения: заявка назначена в пределах срока."""
-    if case.state != SlaCaseState.OPEN:
-        raise ValueError(f"Закрытие возможно только для открытого случая, получено: {case.state.value}")
-    case.state = SlaCaseState.RESOLVED
-    case.closed_at = now

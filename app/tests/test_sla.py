@@ -8,39 +8,34 @@ from unittest.mock import AsyncMock, patch
 with patch.dict(os.environ, {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True):
     from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
     from services.sla import (
-        deadline_for,
-        escalate,
+        close_control,
         fetch_overdue_cases,
         is_overdue,
-        open_case,
-        resolve,
-        violate,
+        register_escalation,
+        start_control,
     )
 
 T0 = datetime(2026, 11, 28, 12, 0, 0, tzinfo=timezone.utc)
-
-SETTINGS = SimpleNamespace(SLA_RESPONSE_TIMEOUT_SECONDS=60, SLA_ASSIGNMENT_WINDOW_SECONDS=240)
+DEADLINE = T0 + timedelta(seconds=240)
 
 
 def make_case(**overrides):
     values = {
         "id": uuid.uuid4(),
         "request_id": uuid.uuid4(),
-        "stage": SlaStage.RESPONSE,
+        "stage": SlaStage.ASSIGNMENT,
         "state": SlaCaseState.OPEN,
-        "deadline": T0 + timedelta(seconds=60),
+        "deadline": DEADLINE,
     }
     return SlaCase(**{**values, **overrides})
 
 
-class DeadlineComputationTest(TestCase):
-    def test_response_stage_uses_response_timeout(self):
-        deadline = deadline_for(SlaStage.RESPONSE, T0, SETTINGS)
-        self.assertEqual(deadline, T0 + timedelta(seconds=60))
-
-    def test_assignment_stage_uses_assignment_window(self):
-        deadline = deadline_for(SlaStage.ASSIGNMENT, T0, SETTINGS)
-        self.assertEqual(deadline, T0 + timedelta(seconds=240))
+def db_with_cases(*cases):
+    """Заглушка сессии: db.scalars(...) возвращает первый случай из списка."""
+    result = SimpleNamespace(first=lambda: cases[0] if cases else None)
+    db = AsyncMock()
+    db.scalars.return_value = result
+    return db
 
 
 class OverdueBoundaryTest(TestCase):
@@ -64,56 +59,70 @@ class OverdueBoundaryTest(TestCase):
         self.assertEqual(case.state, SlaCaseState.OPEN)
 
 
-class StateTransitionTest(TestCase):
-    def test_violate_marks_case_with_reason(self):
-        case = make_case()
-        violate(case, SlaViolationReason.RESPONSE_TIMEOUT)
-        self.assertEqual(case.state, SlaCaseState.VIOLATED)
-        self.assertEqual(case.violation_reason, SlaViolationReason.RESPONSE_TIMEOUT)
+class StartControlTest(IsolatedAsyncioTestCase):
+    async def test_opens_case_with_deadline_from_module2(self):
+        db = db_with_cases()
+        request_id = uuid.uuid4()
+        case = await start_control(db, request_id, SlaStage.ASSIGNMENT, DEADLINE)
+        db.add.assert_called_once_with(case)
+        self.assertEqual(case.request_id, request_id)
+        self.assertEqual(case.stage, SlaStage.ASSIGNMENT)
+        self.assertEqual(case.state, SlaCaseState.OPEN)
+        self.assertEqual(case.deadline, DEADLINE)
 
-    def test_escalate_requires_prior_violation_with_reason(self):
-        case = make_case()
-        with self.assertRaises(ValueError):
-            escalate(case, T0)
-        violate(case, SlaViolationReason.NO_CANDIDATES)
-        escalate(case, T0)
-        self.assertEqual(case.state, SlaCaseState.ESCALATED)
-        self.assertEqual(case.escalated_at, T0)
+    async def test_repeat_start_returns_existing_case(self):
+        existing = make_case()
+        db = db_with_cases(existing)
+        case = await start_control(db, existing.request_id, SlaStage.ASSIGNMENT, DEADLINE)
+        self.assertIs(case, existing)
+        db.add.assert_not_called()
 
-    def test_escalate_without_reason_is_rejected(self):
-        case = make_case(state=SlaCaseState.VIOLATED, violation_reason=None)
-        with self.assertRaises(ValueError):
-            escalate(case, T0)
 
-    def test_resolve_closes_open_case_without_violation(self):
+class CloseControlTest(IsolatedAsyncioTestCase):
+    async def test_closes_open_case(self):
         case = make_case()
-        resolve(case, T0)
+        db = db_with_cases(case)
+        closed = await close_control(db, case.request_id, T0)
+        self.assertIs(closed, case)
         self.assertEqual(case.state, SlaCaseState.RESOLVED)
         self.assertEqual(case.closed_at, T0)
 
-    def test_closed_case_cannot_violate_or_resolve_again(self):
-        case = make_case(state=SlaCaseState.RESOLVED, closed_at=T0)
-        with self.assertRaises(ValueError):
-            violate(case, SlaViolationReason.RESPONSE_TIMEOUT)
-        with self.assertRaises(ValueError):
-            resolve(case, T0)
+    async def test_closing_without_open_case_raises(self):
+        db = db_with_cases()
+        with self.assertRaises(LookupError):
+            await close_control(db, uuid.uuid4(), T0)
 
-    def test_every_reason_from_plan_is_accepted(self):
+
+class RegisterEscalationTest(IsolatedAsyncioTestCase):
+    async def test_registers_case_for_every_contract_reason(self):
         for reason in SlaViolationReason:
-            case = make_case()
-            violate(case, reason)
+            db = db_with_cases()
+            case = await register_escalation(
+                db, uuid.uuid4(), SlaStage.ASSIGNMENT, DEADLINE, reason,
+                details={"source": "module2"}, now=T0,
+            )
+            self.assertEqual(case.state, SlaCaseState.ESCALATED)
             self.assertEqual(case.violation_reason, reason)
+            self.assertEqual(case.details, {"source": "module2"})
+            self.assertEqual(case.escalated_at, T0)
+
+    async def test_repeat_registration_returns_existing_case(self):
+        existing = make_case(
+            state=SlaCaseState.ESCALATED,
+            violation_reason=SlaViolationReason.CANDIDATES_EXHAUSTED,
+            escalated_at=T0,
+        )
+        db = db_with_cases(existing)
+        case = await register_escalation(
+            db, existing.request_id, SlaStage.ASSIGNMENT, DEADLINE,
+            SlaViolationReason.CANDIDATES_EXHAUSTED, details=None, now=T0,
+        )
+        self.assertIs(case, existing)
+        db.add.assert_not_called()
 
 
-class OpenCaseServiceTest(IsolatedAsyncioTestCase):
-    async def test_open_case_persists_deadline_in_database(self):
-        db = AsyncMock()
-        case = await open_case(db, uuid.uuid4(), SlaStage.RESPONSE, T0, SETTINGS)
-        db.add.assert_called_once_with(case)
-        self.assertEqual(case.state, SlaCaseState.OPEN)
-        self.assertEqual(case.deadline, T0 + timedelta(seconds=60))
-
-    async def test_fetch_overdue_returns_selected_cases(self):
+class FetchOverdueTest(IsolatedAsyncioTestCase):
+    async def test_returns_selected_cases(self):
         overdue = make_case(deadline=T0 - timedelta(seconds=1))
         db = AsyncMock()
         # Заглушка подменяет выборку: фильтр по state и deadline

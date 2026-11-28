@@ -1,9 +1,10 @@
 import enum
 import uuid
 from datetime import datetime
+from typing import Any
 
 from sqlalchemy import DateTime, ForeignKey, func
-from sqlalchemy.dialects.postgresql import ENUM, UUID
+from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from database import Base
@@ -25,12 +26,13 @@ class SlaStage(str, enum.Enum):
 
 
 class SlaViolationReason(str, enum.Enum):
-    """Причина отклонения / нарушения SLA."""
-    CONTRACTOR_REJECTED = "contractor_rejected"              # исполнитель отказал
-    RESPONSE_TIMEOUT = "response_timeout"                    # тайм-аут ответа
-    RESPONSE_OVERDUE = "response_overdue"                    # просроченный ответ
-    NO_CANDIDATES = "no_candidates"                          # кандидаты исчерпаны
-    ASSIGNMENT_WINDOW_EXPIRED = "assignment_window_expired"  # истёк общий срок назначения
+    """Причина эскалации по контракту с модулем 2 (SlaServiceProtocol)."""
+    NO_ELIGIBLE_CONTRACTORS = "no_eligible_contractors"  # нет допустимых исполнителей
+    NEEDS_CLARIFICATION = "needs_clarification"          # нехватка обязательных сведений
+    NO_ROUTE = "no_route"                                # допустимый маршрут не найден
+    PROVIDER_ERROR = "provider_error"                    # сбой провайдера маршрутизации
+    CANDIDATES_EXHAUSTED = "candidates_exhausted"        # кандидаты исчерпаны
+    SLA_WINDOW_EXPIRED = "sla_window_expired"            # истёк общий срок назначения
 
 
 sla_case_state_type = ENUM(
@@ -56,8 +58,8 @@ sla_violation_reason_type = ENUM(
 class SlaCase(Base):
     """SLA-случай по плану реализации: срок, этап, причина отклонения и состояние случая.
 
-    Дедлайн хранится в базе, поэтому контроль сроков восстанавливается
-    после перезапуска приложения без отдельного хранения таймеров в памяти.
+    Дедлайн передаётся модулем 2 и хранится в базе, поэтому контроль
+    восстанавливается после перезапуска приложения без таймеров в памяти.
     """
 
     __tablename__ = "sla_cases"
@@ -77,11 +79,14 @@ class SlaCase(Base):
     )
     stage: Mapped[SlaStage] = mapped_column(sla_stage_type)
 
-    # --- Срок: дедлайн текущего этапа ---
+    # --- Срок: дедлайн текущего этапа (передаётся модулем 2) ---
     deadline: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
-    # --- Причина отклонения (заполняется при нарушении и эскалации) ---
+    # --- Причина эскалации и её детализация ---
     violation_reason: Mapped[SlaViolationReason | None] = mapped_column(sla_violation_reason_type)
+    details: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB(none_as_null=True), comment="Детализация случая от модуля 2",
+    )
 
     # --- Временные метки ---
     created_at: Mapped[datetime] = mapped_column(
