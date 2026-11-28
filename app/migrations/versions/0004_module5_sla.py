@@ -7,8 +7,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0003_module5_sla"
-down_revision = "0002_module1_models"
+revision = "0004_module5_sla"
+down_revision = "0003_module2_models"
 branch_labels = None
 depends_on = None
 
@@ -19,7 +19,7 @@ def upgrade():
         name="sla_case_state", create_type=False,
     )
     sla_stage = postgresql.ENUM(
-        "response", "assignment",
+        "response", "assignment", "execution",
         name="sla_stage", create_type=False,
     )
     sla_violation_reason = postgresql.ENUM(
@@ -54,7 +54,7 @@ def upgrade():
 
 def downgrade():
     raise RuntimeError(
-        "Автоматический downgrade 0003_module5_sla запрещён: "
+        "Автоматический downgrade 0004_module5_sla запрещён: "
         "зафиксированные SLA-случаи и причины нарушений могут быть потеряны. "
         "Восстановите резервную копию до миграции в отдельной БД "
         "или подготовьте корректирующую ревизию с сохранением данных."

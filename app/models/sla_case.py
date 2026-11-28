@@ -23,6 +23,7 @@ class SlaStage(str, enum.Enum):
     """Этап жизненного цикла, на котором отслеживается срок."""
     RESPONSE = "response"        # ожидание ответа исполнителя на предложение
     ASSIGNMENT = "assignment"    # ожидание назначения в пределах общего окна
+    EXECUTION = "execution"      # контроль прибытия после назначения (событие AssignmentConfirmedEvent)
 
 
 class SlaViolationReason(str, enum.Enum):
