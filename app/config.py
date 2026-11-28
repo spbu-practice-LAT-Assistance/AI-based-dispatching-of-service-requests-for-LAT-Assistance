@@ -17,5 +17,11 @@ class Settings(NLPSettings):
     YANDEX_ROUTER_API_KEY: SecretStr | None = Field(default=None, exclude=True, repr=False)
     YANDEX_ROUTER_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
 
+    # Настройки модуля 2 (подбор и назначение)
+    SELECTION_RANKING_PROVIDER: Literal["mock", "module3"] = "mock"
+    SELECTION_NOTIFICATION_PROVIDER: Literal["mock", "module5"] = "mock"
+    SELECTION_CANDIDATES_LIMIT: int = Field(default=10, ge=1, le=50)
+    SELECTION_ATTEMPT_TIMEOUT_SECONDS: int = Field(default=60, ge=5, le=300)
+    SELECTION_WINDOW_TIMEOUT_SECONDS: int = Field(default=240, ge=30, le=600)
 
 settings = Settings()
