@@ -1,7 +1,7 @@
 from __future__ import annotations
 
-from asyncio import timeout
-from collections.abc import AsyncIterator
+from asyncio import Semaphore, TaskGroup, timeout
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from math import asin, ceil, cos, radians, sin, sqrt
@@ -11,14 +11,15 @@ import httpx
 from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from schemas.routing import (
-    RouteEstimate, RouteLeg, RoutePlan, RoutePoint, RouteStatus,
-    RoutingFailure, RoutingRequest, TowTruck, TruckProfile,
+    CandidateRoutePlan, RouteEstimate, RouteLeg, RoutePlan, RoutePoint, RouteStatus,
+    RoutingCandidate, RoutingFailure, RoutingRequest, TowTruck, TruckProfile,
 )
 
 if TYPE_CHECKING:
     from services.request_dispatch import DispatchSnapshot
 
 YANDEX_ROUTE_URL = "https://api.routing.yandex.net/v2/route"
+_MAX_CONCURRENT_CANDIDATE_PLANS = 3
 
 
 class RoutingError(Exception):
@@ -50,6 +51,24 @@ class RoutingService:
             truck=truck,
             loading_duration_seconds=loading_duration_seconds,
         ))
+
+    async def plan_for_candidates(
+        self, snapshot: DispatchSnapshot, candidates: Sequence[RoutingCandidate], *,
+        loading_duration_seconds: int = 0,
+    ) -> list[CandidateRoutePlan]:
+        """Evaluate prefiltered trucks and return one result per candidate in input order."""
+        limit = Semaphore(_MAX_CONCURRENT_CANDIDATE_PLANS)
+
+        async def plan_candidate(candidate: RoutingCandidate) -> CandidateRoutePlan:
+            async with limit:
+                plan = await self.plan_for_dispatch(
+                    snapshot, candidate.truck, loading_duration_seconds=loading_duration_seconds,
+                )
+            return CandidateRoutePlan(contractor_id=candidate.contractor_id, truck_id=candidate.truck_id, plan=plan)
+
+        async with TaskGroup() as group:
+            tasks = [group.create_task(plan_candidate(candidate)) for candidate in candidates]
+        return [task.result() for task in tasks]
 
     async def plan(self, data: RoutingRequest) -> RoutePlan:
         position, empty, loaded = data.truck.position, data.truck.empty_profile, data.truck.loaded_profile

@@ -33,6 +33,41 @@ async with create_routing_service(
 
 Фабрика сервиса выбрасывает `RoutingError(provider_not_configured)`, если для Yandex не задан ключ. Расчёт возвращает `RoutePlan` в память. Владение назначением и его запись относятся к модулю 2. [Снимок диспетчеризации](../module1/module2-handoff.md#dispatchsnapshot)
 
+### Расчёт для списка кандидатов
+
+Для одной заявки МС2 может передать весь отобранный список одним вызовом. Каждый `RoutingCandidate` содержит `contractor_id` (UUID), `truck` (`TowTruck` с позицией и двумя профилями) и опциональный `truck_id` (строковый идентификатор машины). Если у подрядчика несколько машин, передавайте `truck_id` для каждой.
+
+```python
+from schemas.routing import RoutingCandidate
+
+# filtered_trucks содержит (contractor_id, truck_id, truck) после обязательного отбора.
+candidates = [
+    RoutingCandidate(contractor_id=contractor_id, truck_id=truck_id, truck=truck)
+    for contractor_id, truck_id, truck in filtered_trucks
+]
+candidates_with_routes = await routing.plan_for_candidates(
+    snapshot, candidates, loading_duration_seconds=300,
+)
+```
+
+Вызов выполняется внутри блока `async with create_routing_service(...)`, как в примере выше. Он возвращает ровно один `CandidateRoutePlan` на входную запись, сохраняя порядок. Каждый результат содержит те же идентификаторы и `plan` со статусом и деталями расчёта. При пустом списке результат тоже пустой.
+
+Поле `eta_to_pickup_seconds` содержит время до клиента при статусе `ok`. При `no_route`, `needs_clarification` или `provider_error` оно равно `None`, а причина доступна в `plan`. Для МС3 можно сформировать список той же длины с идентификаторами, статусами маршрута и ETA. Динамическую оценку по ETA рассчитывают для записей с числовым значением.
+
+```python
+rating_inputs = [
+    {
+        "contractor_id": result.contractor_id,
+        "truck_id": result.truck_id,
+        "routing_status": result.plan.status,
+        "eta_to_pickup_seconds": result.eta_to_pickup_seconds,
+    }
+    for result in candidates_with_routes
+]
+```
+
+Внутри одного вызова одновременно рассчитываются маршруты максимум для трёх машин. Десять успешно рассчитанных кандидатов используют до двадцати запросов к Yandex. Бюджет на ключ и оставшееся время подбора учитывает вызывающий код.
+
 ## Демонстрация через API
 
 1. Для локального или закрытого стенда задайте в `.env` `ROUTING_DEMO_ENABLED=true` и `ROUTING_PROVIDER=mock`. Запустите приложение по инструкции в README.

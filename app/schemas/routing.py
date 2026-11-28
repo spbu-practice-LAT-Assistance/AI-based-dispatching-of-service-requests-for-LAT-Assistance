@@ -1,7 +1,8 @@
 from enum import StrEnum
 from typing import Annotated, Literal, Self
+from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
 
 from schemas.request import Latitude, Longitude
 
@@ -39,6 +40,12 @@ class TowTruck(RoutingInput):
     position: RoutePoint | None = None
     empty_profile: TruckProfile | None = None
     loaded_profile: TruckProfile | None = None
+
+
+class RoutingCandidate(RoutingInput):
+    contractor_id: UUID
+    truck_id: str | None = None
+    truck: TowTruck
 
 
 class RoutingRequest(RoutingInput):
@@ -84,3 +91,16 @@ class RoutePlan(BaseModel):
     missing_fields: tuple[str, ...] = ()
     failed_leg: Literal["approach", "tow"] | None = None
     reason: RoutingFailure | None = None
+
+
+class CandidateRoutePlan(BaseModel):
+    contractor_id: UUID
+    truck_id: str | None = None
+    plan: RoutePlan
+
+    @computed_field
+    @property
+    def eta_to_pickup_seconds(self) -> float | None:
+        if self.plan.status == RouteStatus.OK and self.plan.approach is not None:
+            return self.plan.approach.duration_seconds
+        return None
