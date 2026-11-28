@@ -11,7 +11,9 @@
 
 ## Контракт с модулем 2
 
-После фильтра по доступности и технической совместимости модуль 2 вызывает `routing.plan_for_dispatch(snapshot, truck)`. `snapshot` приходит из `RequestDispatchService.claim_dispatch`, а `truck` содержит текущую точку и оба профиля от источника данных исполнителя.
+После фильтра по доступности и технической совместимости МС2 передаёт МС3 снимок заявки и отобранные машины. МС3 получает время подачи и перевозки через МС4 и возвращает МС2 оценки. Для одной машины в МС4 доступен `routing.plan_for_dispatch(snapshot, truck)`. `snapshot` приходит из `RequestDispatchService.claim_dispatch`, а `truck` содержит текущую точку и оба профиля от источника данных исполнителя.
+
+[Как получить время доезда для модуля рейтинга](pickup-eta.md)
 
 ```python
 from services.routing import create_routing_service
@@ -37,7 +39,7 @@ async with create_routing_service(
 
 [Подробный контракт: поля снимка и кандидатов, результат и пример для МС3](batch-contract.md)
 
-Для одной заявки МС2 может передать весь отобранный список одним вызовом. Каждый `RoutingCandidate` содержит `contractor_id` (UUID), `truck` (`TowTruck` с позицией и двумя профилями) и опциональный `truck_id` (строковый идентификатор машины). Если у подрядчика несколько машин, передавайте `truck_id` для каждой.
+МС3 запрашивает маршруты для всего списка одним вызовом. Каждый `RoutingCandidate` содержит `contractor_id` (UUID), `truck` (`TowTruck` с позицией и двумя профилями) и опциональный `truck_id` (строковый идентификатор машины). Если у подрядчика несколько машин, передавайте `truck_id` для каждой.
 
 ```python
 from schemas.routing import RoutingCandidate
@@ -54,19 +56,7 @@ candidates_with_routes = await routing.plan_for_candidates(
 
 Вызов выполняется внутри блока `async with create_routing_service(...)`, как в примере выше. Он возвращает ровно один `CandidateRoutePlan` на входную запись, сохраняя порядок. Каждый результат содержит те же идентификаторы и `plan` со статусом и деталями расчёта. При пустом списке результат тоже пустой.
 
-Поле `eta_to_pickup_seconds` содержит время до клиента при статусе `ok`. При `no_route`, `needs_clarification` или `provider_error` оно равно `None`, а причина доступна в `plan`. Для МС3 можно сформировать список той же длины с идентификаторами, статусами маршрута и ETA. Динамическую оценку по ETA рассчитывают для записей с числовым значением.
-
-```python
-rating_inputs = [
-    {
-        "contractor_id": result.contractor_id,
-        "truck_id": result.truck_id,
-        "routing_status": result.plan.status,
-        "eta_to_pickup_seconds": result.eta_to_pickup_seconds,
-    }
-    for result in candidates_with_routes
-]
-```
+При `ok` МС3 берёт время подачи из `eta_to_pickup_seconds`, а время перевозки — из `plan.tow.duration_seconds`. Если маршрут не рассчитан, `eta_to_pickup_seconds` равно `None`, а причина доступна в `plan`.
 
 Внутри одного вызова одновременно рассчитываются маршруты максимум для трёх машин. Десять успешно рассчитанных кандидатов используют до двадцати запросов к Yandex. Бюджет на ключ и оставшееся время подбора учитывает вызывающий код.
 
