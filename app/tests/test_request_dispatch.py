@@ -10,11 +10,13 @@ import httpx
 import test_request_parse as parse_fixtures
 import test_request_processing as fixtures
 from nlp_config import NLPSettings
+from schemas.routing import RoutePoint, RouteStatus, TowTruck, TruckProfile
 from services.nlp import NLPTimeout
 from services.request_dispatch import (
     DispatchCode, DispatchError, DispatchSnapshot, RequestDispatchService, check_dispatch_readiness,
 )
 from services.request_validation import validate_request_readiness
+from services.routing import create_routing_service
 
 
 API = "/api/v1/requests"
@@ -207,7 +209,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
     async def test_structured_handoff_returns_a_minimal_snapshot_after_commit(self):
         request_id = await self.ready(
             raw_text=parse_fixtures.SAFE_TEXT, client_name="Учебный контакт", vehicle_vin="synthetic-vin",
-            location_lat=55.1, location_lon=37.2,
+            location_lat=55.1, location_lon=37.2, destination_lat=55.2, destination_lon=37.3,
         )
         before, history = await self.snapshot(request_id)
 
@@ -228,6 +230,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
             "destination_address": "Учебный бокс Маяк", "vehicle_category": "passenger_car",
             "execution_conditions": {"wheels_locked": False, "access_restricted": False, "details": None},
             "equipment_requirements": (),
+            "location_lat": 55.1, "location_lon": 37.2, "destination_lat": 55.2, "destination_lon": 37.3,
         })
         self.assertNotIn("evidence", repr(snapshot))
         fields, after_events = await self.snapshot(request_id)
@@ -243,6 +246,25 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
         saved, _ = await self.snapshot(request_id)
         self.assertIsNone(saved["parsed_data"]["nlp_result"])
         self.assertEqual((await self.dispatch.claim_dispatch(request_id)).status, Status.DISPATCHING)
+
+    async def test_routing_consumes_saved_dispatch_coordinates(self):
+        request_id = await self.ready(
+            location_lat=59.9635, location_lon=30.4165, destination_lat=59.9472, destination_lon=30.4338,
+        )
+        snapshot = await self.dispatch.claim_dispatch(request_id)
+        before = await self.snapshot(request_id)
+        empty = TruckProfile(height_m=2.6, width_m=2.2, length_m=6.5, weight_t=3.2)
+        loaded = TruckProfile(height_m=3.2, width_m=2.2, length_m=6.5, weight_t=4.7)
+        truck = TowTruck(
+            position=RoutePoint(latitude=59.9732, longitude=30.4023), empty_profile=empty, loaded_profile=loaded,
+        )
+        async with create_routing_service("mock") as routing:
+            plan = await routing.plan_for_dispatch(snapshot, truck)
+        self.assertEqual(plan.status, RouteStatus.OK)
+        self.assertEqual((plan.approach.profile, plan.tow.profile), (empty, loaded))
+        self.assertGreater(plan.approach.duration_seconds, 0)
+        self.assertGreater(plan.tow.distance_meters, plan.approach.distance_meters)
+        self.assertEqual(await self.snapshot(request_id), before)
 
     async def test_public_assign_keeps_ready_cards_unchanged_without_a_receiver(self):
         request_id = await self.ready()

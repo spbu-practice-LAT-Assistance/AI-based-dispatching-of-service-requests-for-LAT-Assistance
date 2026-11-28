@@ -68,6 +68,10 @@ class DispatchSnapshot:
     vehicle_category: str
     execution_conditions: DispatchConditions
     equipment_requirements: tuple[str, ...] | None
+    location_lat: float | None = field(default=None, repr=False)
+    location_lon: float | None = field(default=None, repr=False)
+    destination_lat: float | None = field(default=None, repr=False)
+    destination_lon: float | None = field(default=None, repr=False)
 
 
 def dispatch_already_started(request: ServiceRequest) -> bool:
@@ -158,6 +162,8 @@ class RequestDispatchService:
                         wheels_locked=conditions["wheels_locked"], access_restricted=conditions["access_restricted"],
                         details=conditions.get("details"),
                     ), equipment_requirements=tuple(equipment) if equipment is not None else None,
+                    location_lat=request.location_lat, location_lon=request.location_lon,
+                    destination_lat=request.destination_lat, destination_lon=request.destination_lon,
                 )
                 await record_status_transition(db, request, RequestStatus.DISPATCHING, "dispatch_started")
         except (SQLAlchemyError, OSError, PostgresError, InterfaceError):

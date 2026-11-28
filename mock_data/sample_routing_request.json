@@ -1,0 +1,22 @@
+{
+  "pickup": {"latitude": 59.9635, "longitude": 30.4165},
+  "destination": {"latitude": 59.9472, "longitude": 30.4338},
+  "truck": {
+    "position": {"latitude": 59.9732, "longitude": 30.4023},
+    "empty_profile": {
+      "length_m": 6.5,
+      "width_m": 2.2,
+      "height_m": 2.6,
+      "weight_t": 3.2,
+      "max_weight_t": 5.0
+    },
+    "loaded_profile": {
+      "length_m": 6.5,
+      "width_m": 2.2,
+      "height_m": 3.2,
+      "weight_t": 4.7,
+      "max_weight_t": 5.0
+    }
+  },
+  "loading_duration_seconds": 300
+}

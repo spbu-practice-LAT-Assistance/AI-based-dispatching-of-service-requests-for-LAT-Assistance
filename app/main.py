@@ -17,6 +17,7 @@ from config import settings
 from database import engine
 import redis_client
 from routers.requests import router as requests_router
+from routers.routing import router as routing_router
 
 
 @asynccontextmanager
@@ -53,6 +54,7 @@ Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 
 # Подключение роутеров
 app.include_router(requests_router)
+app.include_router(routing_router)
 
 
 @app.exception_handler(RequestValidationError)
