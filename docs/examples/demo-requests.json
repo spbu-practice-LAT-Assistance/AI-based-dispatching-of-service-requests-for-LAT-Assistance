@@ -1,0 +1,96 @@
+{
+  "cascade": {
+    "destination_address": "Учебный бокс Маяк",
+    "destination_lat": 59.9472,
+    "destination_lon": 30.4338,
+    "equipment_requirements": [],
+    "execution_conditions": {
+      "access_restricted": false,
+      "wheels_locked": false
+    },
+    "external_id": "INT5L-SHOW01-05",
+    "location_address": "Учебный проезд, 7",
+    "location_lat": 59.9635,
+    "location_lon": 30.4165,
+    "priority": "medium",
+    "raw_text": "Санкт-Петербург. После ДТП нужен эвакуатор. Toyota Camry.",
+    "source_channel": "api",
+    "vehicle_category": "passenger_car"
+  },
+  "main": {
+    "destination_address": "Учебный бокс Маяк",
+    "destination_lat": 59.9472,
+    "destination_lon": 30.4338,
+    "equipment_requirements": [],
+    "execution_conditions": {
+      "access_restricted": false,
+      "wheels_locked": false
+    },
+    "external_id": "INT5L-SHOW01-01",
+    "location_address": "Учебный проезд, 7",
+    "location_lat": 59.9635,
+    "location_lon": 30.4165,
+    "priority": "medium",
+    "raw_text": "Санкт-Петербург. После ДТП нужен эвакуатор. Toyota Camry.",
+    "source_channel": "api",
+    "vehicle_category": "passenger_car"
+  },
+  "negative": {
+    "equipment_requirements": [],
+    "execution_conditions": {
+      "access_restricted": false,
+      "wheels_locked": false
+    },
+    "external_id": "INT5L-SHOW01-04",
+    "location_address": "Учебный проезд, 7",
+    "location_lat": 59.9635,
+    "location_lon": 30.4165,
+    "priority": "medium",
+    "raw_text": "Санкт-Петербург. После ДТП нужен эвакуатор. Toyota Camry.",
+    "source_channel": "api",
+    "vehicle_category": "passenger_car"
+  },
+  "negative_patch": {
+    "destination_address": "Учебный бокс Маяк",
+    "destination_lat": 59.9472,
+    "destination_lon": 30.4338,
+    "expected_revision": 1
+  },
+  "reject_first": {
+    "reason": "учебный отказ первой попытки"
+  },
+  "reject_second": {
+    "reason": "учебный отказ и завершение каскада"
+  },
+  "route": {
+    "destination": {
+      "latitude": 59.9472,
+      "longitude": 30.4338
+    },
+    "loading_duration_seconds": 300,
+    "pickup": {
+      "latitude": 59.9635,
+      "longitude": 30.4165
+    },
+    "truck": {
+      "empty_profile": {
+        "height_m": 2.6,
+        "length_m": 6.5,
+        "max_weight_t": 5.0,
+        "weight_t": 3.2,
+        "width_m": 2.2
+      },
+      "loaded_profile": {
+        "height_m": 3.2,
+        "length_m": 6.5,
+        "max_weight_t": 5.0,
+        "weight_t": 4.7,
+        "width_m": 2.2
+      },
+      "position": {
+        "latitude": 59.9732,
+        "longitude": 30.4023
+      }
+    }
+  }
+}
