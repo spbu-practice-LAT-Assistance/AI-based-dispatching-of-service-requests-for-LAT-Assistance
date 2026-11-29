@@ -2,7 +2,7 @@ import uuid
 from datetime import datetime
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func, text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -10,7 +10,7 @@ from database import Base
 
 
 class Contractor(Base):
-    """Исполнитель и его актуальное местоположение/профили техники."""
+    """Исполнитель, его местоположение, профили техники и параметры подбора."""
 
     __tablename__ = "contractors"
 
@@ -21,11 +21,46 @@ class Contractor(Base):
     longitude: Mapped[float | None] = mapped_column(Float)
     empty_profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
     loaded_profile: Mapped[dict[str, Any] | None] = mapped_column(JSONB(none_as_null=True))
+
+    # --- Поля модуля 2 (подбор и назначение) ---
+    contact_phone: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    service_types: Mapped[list[str]] = mapped_column(
+        JSONB(none_as_null=True),
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    service_area: Mapped[list[str]] = mapped_column(
+        JSONB(none_as_null=True),
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    vehicle_types: Mapped[list[str]] = mapped_column(
+        JSONB(none_as_null=True),
+        nullable=False,
+        default=list,
+        server_default=text("'[]'::jsonb"),
+    )
+    avg_response_minutes: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    active_requests_count: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=0, server_default=text("0"),
+    )
+    max_concurrent_requests: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default=text("1"),
+    )
+    is_available: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true"), index=True,
+    )
+
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), onupdate=func.now())
 
     orders: Mapped[list["ContractorOrder"]] = relationship(back_populates="contractor")
     rating: Mapped["ContractorRating | None"] = relationship(back_populates="contractor", uselist=False)
+
+    def __repr__(self) -> str:
+        return f"<Contractor {self.id} '{self.name}'>"
 
 
 class ContractorOrder(Base):

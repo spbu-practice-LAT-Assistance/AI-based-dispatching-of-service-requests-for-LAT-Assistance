@@ -9,11 +9,13 @@ from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from routers.assignments import get_assignment_service
 import database
 from config import settings
 from database import get_db
 from models import Customer
 from models.request import Priority, RequestStatus, ServiceRequest, SourceChannel
+from schemas.assignment import AssignmentResponse
 from schemas.request import (
     PriorityEnum,
     RequestStatusEnum,
@@ -24,7 +26,8 @@ from schemas.request import (
     SourceChannelEnum,
 )
 from services.nlp import NLPConfigurationError, NLPInvalidResult, NLPProviderUnavailable, NLPTimeout
-from services.request_dispatch import DispatchCode, dispatch_already_started
+from services.assignment_service import AssignmentService
+from services.request_dispatch import DispatchCode, DispatchError
 from services.request_extraction import extract_request_nlp
 from services.request_history import record_status_transition
 from services.request_intake import (
@@ -309,20 +312,52 @@ async def parse_request_nlp(request_id: uuid.UUID) -> ServiceRequestResponse:
         raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=exc.code) from None
 
 
+DISPATCH_ERROR_STATUS = {
+    DispatchCode.NOT_FOUND: status.HTTP_404_NOT_FOUND,
+    DispatchCode.NOT_READY: status.HTTP_409_CONFLICT,
+    DispatchCode.ALREADY_STARTED: status.HTTP_409_CONFLICT,
+    DispatchCode.STORAGE_UNAVAILABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
+}
+
+
 @router.post(
     "/{request_id}/assign",
-    status_code=status.HTTP_409_CONFLICT,
+    response_model=AssignmentResponse,
+    status_code=status.HTTP_200_OK,
     responses={
         404: {"description": "Заявка отсутствует"},
-        409: {"description": "Назначение недоступно или диспетчеризация уже начата"},
+        409: {"description": "Заявка не готова или диспетчеризация уже начата"},
+        503: {"description": "Хранилище временно недоступно"},
     },
-    summary="Проверка доступности назначения",
+    summary="Запустить подбор и назначение исполнителя по готовой заявке",
 )
 async def assign_contractor_endpoint(
     request_id: uuid.UUID,
-    db: AsyncSession = Depends(get_db),
-) -> None:
-    """Keeps assignment disabled until a Module 2 receiver is connected."""
-    request = await load_request(db, request_id)
-    code = DispatchCode.ALREADY_STARTED if dispatch_already_started(request) else DispatchCode.NOT_READY
-    raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=code.value)
+    service: AssignmentService = Depends(get_assignment_service),
+) -> AssignmentResponse:
+    """Передаёт готовую заявку в Модуль 2, запускает ранжирование в МС3 и первый оффер."""
+    try:
+        assignment = await service.start_assignment(request_id)
+    except DispatchError as exc:
+        http_status = DISPATCH_ERROR_STATUS.get(exc.code, status.HTTP_409_CONFLICT)
+        raise HTTPException(status_code=http_status, detail=exc.code.value) from None
+    return AssignmentResponse.model_validate(assignment)
+
+
+@router.get(
+    "/{request_id}/assignment",
+    response_model=AssignmentResponse,
+    responses={404: {"description": "Процесс подбора по заявке не найден"}},
+    summary="Получить актуальный процесс подбора по заявке",
+)
+async def get_request_assignment_endpoint(
+    request_id: uuid.UUID,
+    service: AssignmentService = Depends(get_assignment_service),
+) -> AssignmentResponse:
+    assignment = await service.get_latest_assignment_for_request(request_id)
+    if assignment is None:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="assignment_not_found",
+        )
+    return AssignmentResponse.model_validate(assignment)

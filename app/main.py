@@ -1,8 +1,9 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 from asyncio import timeout
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from typing import Any
 
 from fastapi import FastAPI, Request, Response, status
@@ -14,18 +15,42 @@ from sqlalchemy import text
 from sqlalchemy.exc import DBAPIError
 
 from config import settings
+import database
 from database import engine
 import redis_client
+from routers.assignments import router as assignments_router
 from routers.requests import router as requests_router
 from routers.routing import router as routing_router
+from services.assignment_service import AssignmentService
+
+TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
+
+
+async def _assignment_timeout_watcher() -> None:
+    """Фоновая проверка истёкших попыток и SLA-окон подбора."""
+    service = AssignmentService(database.async_session)
+    while True:
+        try:
+            await asyncio.sleep(TIMEOUT_POLL_INTERVAL_SECONDS)
+            await service.process_expired_attempts()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Ошибка фоновой обработки тайм-аутов назначений"
+            )
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await redis_client.connect_redis()
+    timeout_task = asyncio.create_task(_assignment_timeout_watcher())
     try:
         yield
     finally:
+        timeout_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await timeout_task
         await redis_client.disconnect_redis()
         await engine.dispose()
 
@@ -54,6 +79,7 @@ Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 
 # Подключение роутеров
 app.include_router(requests_router)
+app.include_router(assignments_router)
 app.include_router(routing_router)
 
 
@@ -127,4 +153,5 @@ async def root() -> dict[str, Any]:
         "metrics": "/metrics",
         "health": "/health",
         "requests_api": "/api/v1/requests",
+        "assignments_api": "/api/v1/assignments",
     }
