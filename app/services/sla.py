@@ -124,3 +124,37 @@ async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
         .order_by(SlaCase.deadline)
     )
     return list(result)
+
+
+def deadline_met(case: SlaCase, completed_at: datetime) -> bool:
+    """Срок прибытия соблюдён, если завершение не позже дедлайна (включительно)."""
+    return completed_at <= case.deadline
+
+
+async def complete_execution(
+    db: AsyncSession,
+    request_id: UUID,
+    completed_at: datetime,
+) -> SlaCase:
+    """Закрывает контроль исполнения при завершении заявки исполнителем.
+
+    Контроль исполнения открывается событием AssignmentConfirmedEvent
+    (стадия EXECUTION). Повторное завершение уже закрытого контроля
+    отклоняется: повторный вызов защищён от дублирования рейтинга.
+    """
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.request_id == request_id,
+            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.stage == SlaStage.EXECUTION,
+        )
+        .order_by(SlaCase.created_at.desc())
+        .limit(1)
+    )
+    case = result.first()
+    if case is None:
+        raise LookupError(f"Нет открытого контроля исполнения для заявки {request_id}")
+    case.state = SlaCaseState.RESOLVED
+    case.closed_at = completed_at
+    return case

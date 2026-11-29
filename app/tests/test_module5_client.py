@@ -23,7 +23,7 @@ def make_offer(**overrides):
         "assignment_id": uuid.uuid4(),
         "attempt_id": uuid.uuid4(),
         "request_id": uuid.uuid4(),
-        "contractor_id": uuid.uuid4(),
+        "contractor_id": "contractor-1",
         "company_name": "Тестовый эвакуатор",
         "attempt_order": 1,
         "city": "Санкт-Петербург",
@@ -39,7 +39,7 @@ def make_confirmed(**overrides):
     values = {
         "assignment_id": uuid.uuid4(),
         "request_id": uuid.uuid4(),
-        "contractor_id": uuid.uuid4(),
+        "contractor_id": "contractor-1",
         "estimated_arrival_minutes": 25,
         "assigned_at": T0,
     }

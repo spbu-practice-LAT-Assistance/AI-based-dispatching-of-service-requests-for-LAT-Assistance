@@ -9,6 +9,8 @@ with patch.dict(os.environ, {"DATABASE_URL": "postgresql+asyncpg://synthetic@loc
     from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
     from services.sla import (
         close_control,
+        complete_execution,
+        deadline_met,
         fetch_overdue_cases,
         is_overdue,
         register_escalation,
@@ -131,3 +133,32 @@ class FetchOverdueTest(IsolatedAsyncioTestCase):
 
         cases = await fetch_overdue_cases(db, T0)
         self.assertEqual(cases, [overdue])
+
+
+class CompleteExecutionTest(IsolatedAsyncioTestCase):
+    async def test_closes_open_execution_case(self):
+        case = make_case(stage=SlaStage.EXECUTION)
+        db = db_with_cases(case)
+        closed = await complete_execution(db, case.request_id, T0)
+        self.assertIs(closed, case)
+        self.assertEqual(case.state, SlaCaseState.RESOLVED)
+        self.assertEqual(case.closed_at, T0)
+
+    async def test_completion_without_open_case_raises(self):
+        db = db_with_cases()
+        with self.assertRaises(LookupError):
+            await complete_execution(db, uuid.uuid4(), T0)
+
+
+class DeadlineMetTest(TestCase):
+    def test_met_when_completed_at_deadline(self):
+        case = make_case(deadline=T0 + timedelta(minutes=25), stage=SlaStage.EXECUTION)
+        self.assertTrue(deadline_met(case, T0 + timedelta(minutes=25)))
+
+    def test_met_when_completed_before_deadline(self):
+        case = make_case(deadline=T0 + timedelta(minutes=25), stage=SlaStage.EXECUTION)
+        self.assertTrue(deadline_met(case, T0 + timedelta(minutes=20)))
+
+    def test_not_met_when_completed_after_deadline(self):
+        case = make_case(deadline=T0 + timedelta(minutes=25), stage=SlaStage.EXECUTION)
+        self.assertFalse(deadline_met(case, T0 + timedelta(minutes=26)))

@@ -23,6 +23,7 @@ from schemas.selection_contracts import (
     OfferNotification,
 )
 from services import sla as sla_service
+from services.selection_contracts import NotificationServiceError
 
 logger = logging.getLogger(__name__)
 
@@ -74,11 +75,17 @@ class Module5ClientImpl:
             )
             return
         deadline = event.assigned_at + timedelta(minutes=event.estimated_arrival_minutes)
-        async with self._sessions() as db:
-            await sla_service.start_control(
-                db, event.request_id, SlaStage.EXECUTION, deadline,
-            )
-            await db.commit()
+        try:
+            async with self._sessions() as db:
+                await sla_service.start_control(
+                    db, event.request_id, SlaStage.EXECUTION, deadline,
+                )
+                await db.commit()
+        except Exception as exc:
+            raise NotificationServiceError(
+                f"МС5: не удалось открыть контроль исполнения "
+                f"request_id={event.request_id}: {exc}"
+            ) from exc
         logger.info(
             "МС5: открыт контроль исполнения request_id=%s deadline=%s",
             event.request_id,
@@ -95,17 +102,23 @@ class Module5ClientImpl:
             "source_reason": event.reason.value,
             **event.details,
         }
-        async with self._sessions() as db:
-            case = await sla_service.register_escalation(
-                db,
-                request_id=event.request_id,
-                stage=SlaStage.ASSIGNMENT,
-                deadline=event.escalated_at,
-                reason=reason,
-                details=details,
-                now=event.escalated_at,
-            )
-            await db.commit()
+        try:
+            async with self._sessions() as db:
+                case = await sla_service.register_escalation(
+                    db,
+                    request_id=event.request_id,
+                    stage=SlaStage.ASSIGNMENT,
+                    deadline=event.escalated_at,
+                    reason=reason,
+                    details=details,
+                    now=event.escalated_at,
+                )
+                await db.commit()
+        except Exception as exc:
+            raise NotificationServiceError(
+                f"МС5: не удалось зарегистрировать эскалацию "
+                f"request_id={event.request_id}: {exc}"
+            ) from exc
         logger.warning(
             "МС5: эскалация request_id=%s reason=%s case_id=%s",
             event.request_id,
