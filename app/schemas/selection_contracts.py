@@ -23,7 +23,7 @@ class EscalationReason(StrEnum):
 class RankingCandidateInput(BaseModel):
     """Кандидат, прошедший жёсткий фильтр МС2, для отправки в МС3."""
 
-    contractor_id: uuid.UUID
+    contractor_id: str
     company_name: str
     service_types: list[str] = Field(default_factory=list)
     service_area: list[str] = Field(default_factory=list)
@@ -60,7 +60,7 @@ class RankingRequest(BaseModel):
 class RankedCandidate(BaseModel):
     """Один кандидат в отсортированном топ-10, возвращённом МС3."""
 
-    contractor_id: uuid.UUID
+    contractor_id: str
     rank: int = Field(ge=1)
     score: float
     eta_to_pickup_seconds: float | None = Field(default=None, ge=0)
@@ -85,7 +85,7 @@ class OfferNotification(BaseModel):
     assignment_id: uuid.UUID
     attempt_id: uuid.UUID
     request_id: uuid.UUID
-    contractor_id: uuid.UUID
+    contractor_id: str
     company_name: str
     contact_phone: str | None = None
     attempt_order: int = Field(ge=1)
@@ -110,7 +110,7 @@ class AssignmentConfirmedEvent(BaseModel):
 
     assignment_id: uuid.UUID
     request_id: uuid.UUID
-    contractor_id: uuid.UUID
+    contractor_id: str
     estimated_arrival_minutes: int | None = None
     assigned_at: datetime
 

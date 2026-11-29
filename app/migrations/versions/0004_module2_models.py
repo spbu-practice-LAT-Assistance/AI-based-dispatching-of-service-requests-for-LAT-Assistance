@@ -1,11 +1,11 @@
-"""Модели исполнителей, рекомендаций и назначений модуля 2."""
+"""Расширение contractors и таблицы рекомендаций/назначений модуля 2."""
 
 import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects import postgresql
 
-revision = "0003_module2_models"
-down_revision = "0002_module1_models"
+revision = "0004_module2_models"
+down_revision = "0003_contractor_rating"
 branch_labels = None
 depends_on = None
 
@@ -32,15 +32,8 @@ def upgrade():
     assignment_status_type.create(bind, checkfirst=True)
     attempt_status_type.create(bind, checkfirst=True)
 
-    op.create_table(
-        "contractors",
-        sa.Column(
-            "id",
-            postgresql.UUID(as_uuid=True),
-            primary_key=True,
-            server_default=sa.func.gen_random_uuid(),
-        ),
-        sa.Column("company_name", sa.String(255), nullable=False),
+    # Расширяем таблицу contractors, созданную в 0003_contractor_rating
+    for column in (
         sa.Column("contact_phone", sa.String(30), nullable=True),
         sa.Column(
             "service_types",
@@ -60,21 +53,27 @@ def upgrade():
             nullable=False,
             server_default=sa.text("'[]'::jsonb"),
         ),
-        sa.Column("rating", sa.Float(), nullable=True),
         sa.Column("avg_response_minutes", sa.Integer(), nullable=True),
-        sa.Column("active_requests_count", sa.Integer(), nullable=False, server_default=sa.text("0")),
-        sa.Column("max_concurrent_requests", sa.Integer(), nullable=False, server_default=sa.text("1")),
-        sa.Column("location_lat", sa.Float(), nullable=True),
-        sa.Column("location_lon", sa.Float(), nullable=True),
-        sa.Column("is_available", sa.Boolean(), nullable=False, server_default=sa.text("true")),
         sa.Column(
-            "created_at",
-            sa.DateTime(timezone=True),
+            "active_requests_count",
+            sa.Integer(),
             nullable=False,
-            server_default=sa.func.now(),
+            server_default=sa.text("0"),
         ),
-        sa.Column("updated_at", sa.DateTime(timezone=True), nullable=True),
-    )
+        sa.Column(
+            "max_concurrent_requests",
+            sa.Integer(),
+            nullable=False,
+            server_default=sa.text("1"),
+        ),
+        sa.Column(
+            "is_available",
+            sa.Boolean(),
+            nullable=False,
+            server_default=sa.text("true"),
+        ),
+    ):
+        op.add_column("contractors", column)
     op.create_index("ix_contractors_is_available", "contractors", ["is_available"])
 
     op.create_table(
@@ -121,7 +120,7 @@ def upgrade():
             nullable=False,
             server_default="searching",
         ),
-        sa.Column("assigned_contractor_id", postgresql.UUID(as_uuid=True), nullable=True),
+        sa.Column("assigned_contractor_id", sa.String(length=64), nullable=True),
         sa.Column("assigned_truck_id", sa.String(100), nullable=True),
         sa.Column("current_attempt_order", sa.Integer(), nullable=False, server_default=sa.text("0")),
         sa.Column(
@@ -178,7 +177,7 @@ def upgrade():
             server_default=sa.func.gen_random_uuid(),
         ),
         sa.Column("assignment_id", postgresql.UUID(as_uuid=True), nullable=False),
-        sa.Column("contractor_id", postgresql.UUID(as_uuid=True), nullable=False),
+        sa.Column("contractor_id", sa.String(length=64), nullable=False),
         sa.Column("truck_id", sa.String(100), nullable=True),
         sa.Column("attempt_order", sa.Integer(), nullable=False),
         sa.Column("rank", sa.Integer(), nullable=False),
@@ -240,7 +239,17 @@ def downgrade():
     op.drop_table("recommendations")
 
     op.drop_index("ix_contractors_is_available", table_name="contractors")
-    op.drop_table("contractors")
+    for column_name in (
+        "is_available",
+        "max_concurrent_requests",
+        "active_requests_count",
+        "avg_response_minutes",
+        "vehicle_types",
+        "service_area",
+        "service_types",
+        "contact_phone",
+    ):
+        op.drop_column("contractors", column_name)
 
     bind = op.get_bind()
     postgresql.ENUM(name="attempt_status").drop(bind, checkfirst=True)

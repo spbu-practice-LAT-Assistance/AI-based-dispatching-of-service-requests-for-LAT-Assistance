@@ -5,7 +5,7 @@ from models.assignment import (
     AttemptStatus,
     Recommendation,
 )
-from models.contractor import Contractor
+from models.contractor import Contractor, ContractorOrder, ContractorRating
 from models.customer import Customer
 from models.request import ServiceRequest
 from models.request_history import RequestStatusHistory
@@ -16,6 +16,8 @@ __all__ = [
     "AssignmentStatus",
     "AttemptStatus",
     "Contractor",
+    "ContractorOrder",
+    "ContractorRating",
     "Customer",
     "Recommendation",
     "RequestStatusHistory",

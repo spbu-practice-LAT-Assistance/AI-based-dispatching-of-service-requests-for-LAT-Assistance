@@ -60,7 +60,13 @@ class MockRankingClient:
         candidate: RankingCandidateInput,
         eta_seconds: float | None,
     ) -> float:
-        rating_norm = (candidate.rating / 5.0) if candidate.rating is not None else 0.7
+        if candidate.rating is None:
+            rating_norm = 0.7
+        elif candidate.rating > 5.0:
+            rating_norm = max(0.0, min(1.0, candidate.rating / 100.0))
+        else:
+            rating_norm = max(0.0, min(1.0, candidate.rating / 5.0))
+
         load_ratio = candidate.active_requests_count / max(candidate.max_concurrent_requests, 1)
         availability_norm = max(0.0, 1.0 - load_ratio)
 

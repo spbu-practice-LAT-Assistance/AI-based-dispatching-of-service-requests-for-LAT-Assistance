@@ -29,7 +29,7 @@ class AssignmentAttemptResponse(BaseModel):
 
     id: uuid.UUID
     assignment_id: uuid.UUID
-    contractor_id: uuid.UUID
+    contractor_id: str
     truck_id: str | None = None
     attempt_order: int
     rank: int
@@ -53,7 +53,7 @@ class AssignmentResponse(BaseModel):
     request_revision: int
     recommendation_id: uuid.UUID | None = None
     status: AssignmentStatus
-    assigned_contractor_id: uuid.UUID | None = None
+    assigned_contractor_id: str | None = None
     assigned_truck_id: str | None = None
     current_attempt_order: int
     window_started_at: datetime

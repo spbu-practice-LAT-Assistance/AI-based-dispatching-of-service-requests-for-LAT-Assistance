@@ -84,6 +84,13 @@ def _utc_now(now: datetime | None = None) -> datetime:
     return now
 
 
+def _parse_uuid_or_none(value: str) -> uuid.UUID | None:
+    try:
+        return uuid.UUID(value)
+    except (ValueError, TypeError):
+        return None
+
+
 class AssignmentService:
     """Ядро модуля 2: каскадный подбор, обработка ответов, тайм-ауты и эскалация."""
 
@@ -254,6 +261,7 @@ class AssignmentService:
                 )
                 if (
                     contractor is None
+                    or not contractor.is_active
                     or not contractor.is_available
                     or contractor.active_requests_count >= contractor.max_concurrent_requests
                 ):
@@ -281,7 +289,7 @@ class AssignmentService:
                     else None
                 )
                 contractor.active_requests_count += 1
-                request.assigned_contractor_id = attempt.contractor_id
+                request.assigned_contractor_id = _parse_uuid_or_none(attempt.contractor_id)
                 request.estimated_arrival_minutes = eta_minutes
                 await record_status_transition(
                     db,
@@ -563,7 +571,7 @@ class AssignmentService:
         assignment: Assignment,
         *,
         recommendation_candidates: list[RankedCandidate],
-        tried_contractor_ids: set[uuid.UUID],
+        tried_contractor_ids: set[str],
         now: datetime,
     ) -> _PostCommitAction:
         """Создаёт следующую попытку или завершает подбор эскалацией (внутри открытой транзакции)."""
@@ -608,6 +616,7 @@ class AssignmentService:
             contractor = contractors.get(candidate.contractor_id)
             if (
                 contractor is not None
+                and contractor.is_active
                 and contractor.is_available
                 and contractor.active_requests_count < contractor.max_concurrent_requests
             ):
@@ -655,7 +664,7 @@ class AssignmentService:
             attempt_id=attempt.id,
             request_id=assignment.request_id,
             contractor_id=chosen_contractor.id,
-            company_name=chosen_contractor.company_name,
+            company_name=chosen_contractor.name,
             contact_phone=chosen_contractor.contact_phone,
             attempt_order=next_order,
             city=request.city if request and request.city else "",

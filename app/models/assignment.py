@@ -122,8 +122,8 @@ class Assignment(Base):
         server_default="searching",
         index=True,
     )
-    assigned_contractor_id: Mapped[uuid.UUID | None] = mapped_column(
-        UUID(as_uuid=True),
+    assigned_contractor_id: Mapped[str | None] = mapped_column(
+        String(64),
         ForeignKey("contractors.id", ondelete="SET NULL"),
         nullable=True,
     )
@@ -191,8 +191,8 @@ class AssignmentAttempt(Base):
         nullable=False,
         index=True,
     )
-    contractor_id: Mapped[uuid.UUID] = mapped_column(
-        UUID(as_uuid=True),
+    contractor_id: Mapped[str] = mapped_column(
+        String(64),
         ForeignKey("contractors.id", ondelete="RESTRICT"),
         nullable=False,
         index=True,

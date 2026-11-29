@@ -1,11 +1,11 @@
 from __future__ import annotations
 
 import math
-import uuid
 from dataclasses import dataclass, field
 
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.orm import selectinload
 
 from config import settings
 from models.contractor import Contractor
@@ -35,13 +35,19 @@ class CandidateSelectionResult:
     """Результат жёсткой фильтрации и предвыборки топ-N кандидатов."""
 
     candidates: list[RankingCandidateInput]
-    contractors_by_id: dict[uuid.UUID, Contractor]
+    contractors_by_id: dict[str, Contractor]
     total_available_checked: int
     rejected_counts: dict[str, int] = field(default_factory=dict)
 
 
 def _normalize_text(value: str) -> str:
     return value.strip().lower().replace("ё", "е")
+
+
+def _contractor_rating_score(contractor: Contractor) -> float | None:
+    if contractor.rating is None:
+        return None
+    return contractor.rating.score
 
 
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
@@ -99,16 +105,16 @@ def _to_ranking_input(
 ) -> RankingCandidateInput:
     return RankingCandidateInput(
         contractor_id=contractor.id,
-        company_name=contractor.company_name,
+        company_name=contractor.name,
         service_types=list(contractor.service_types or []),
         service_area=list(contractor.service_area or []),
         vehicle_types=list(contractor.vehicle_types or []),
-        rating=contractor.rating,
+        rating=_contractor_rating_score(contractor),
         avg_response_minutes=contractor.avg_response_minutes,
         active_requests_count=contractor.active_requests_count,
         max_concurrent_requests=contractor.max_concurrent_requests,
-        location_lat=contractor.location_lat,
-        location_lon=contractor.location_lon,
+        location_lat=contractor.latitude,
+        location_lon=contractor.longitude,
         straight_line_distance_km=distance_km,
     )
 
@@ -118,15 +124,20 @@ async def select_candidates(
     snapshot: DispatchSnapshot,
     *,
     limit: int | None = None,
-    exclude_contractor_ids: set[uuid.UUID] | None = None,
+    exclude_contractor_ids: set[str] | None = None,
 ) -> CandidateSelectionResult:
     """Отбирает доступных исполнителей по жёстким фильтрам и возвращает топ-N ближайших."""
     effective_limit = limit if limit is not None else settings.SELECTION_CANDIDATES_LIMIT
     excluded = exclude_contractor_ids or set()
 
-    stmt = select(Contractor).where(
-        Contractor.is_available.is_(True),
-        Contractor.active_requests_count < Contractor.max_concurrent_requests,
+    stmt = (
+        select(Contractor)
+        .options(selectinload(Contractor.rating))
+        .where(
+            Contractor.is_active.is_(True),
+            Contractor.is_available.is_(True),
+            Contractor.active_requests_count < Contractor.max_concurrent_requests,
+        )
     )
     available_contractors = list((await db.scalars(stmt)).all())
 
@@ -157,34 +168,32 @@ async def select_candidates(
         distance_km: float | None = None
         if (
             has_request_coords
-            and contractor.location_lat is not None
-            and contractor.location_lon is not None
+            and contractor.latitude is not None
+            and contractor.longitude is not None
         ):
             distance_km = haversine_km(
                 snapshot.location_lat,
                 snapshot.location_lon,
-                contractor.location_lat,
-                contractor.location_lon,
+                contractor.latitude,
+                contractor.longitude,
             )
 
         eligible.append((contractor, distance_km))
 
     if has_request_coords:
-        # Сначала кандидаты с координатами по возрастанию расстояния, затем без координат по рейтингу
         eligible.sort(
             key=lambda item: (
                 item[1] is None,
                 item[1] if item[1] is not None else float("inf"),
-                -(item[0].rating if item[0].rating is not None else -1.0),
+                -(_contractor_rating_score(item[0]) if _contractor_rating_score(item[0]) is not None else -1.0),
                 item[0].avg_response_minutes if item[0].avg_response_minutes is not None else 10_000,
                 str(item[0].id),
             )
         )
     else:
-        # Фоллбэк при заявке без координат: рейтинг, скорость отклика и свободная мощность
         eligible.sort(
             key=lambda item: (
-                -(item[0].rating if item[0].rating is not None else -1.0),
+                -(_contractor_rating_score(item[0]) if _contractor_rating_score(item[0]) is not None else -1.0),
                 item[0].avg_response_minutes if item[0].avg_response_minutes is not None else 10_000,
                 item[0].active_requests_count / max(item[0].max_concurrent_requests, 1),
                 str(item[0].id),
