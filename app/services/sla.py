@@ -1,0 +1,160 @@
+"""Модуль 5: контроль SLA по контракту SlaServiceProtocol с модулем 2.
+
+Модуль 2 владеет порогами (DISPATCH_SLA_WINDOW_SECONDS, DISPATCH_ATTEMPT_TIMEOUT_SECONDS)
+и передаёт дедлайны с событиями. Этот модуль хранит SlaCase и жизненный цикл
+контроля. Дедлайн хранится в базе, поэтому контроль восстанавливается
+после перезапуска приложения без таймеров в памяти.
+"""
+
+from datetime import datetime, timezone
+from typing import Any
+from uuid import UUID
+
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
+
+
+def utcnow() -> datetime:
+    """Текущее время в UTC."""
+    return datetime.now(timezone.utc)
+
+
+def is_overdue(case: SlaCase, now: datetime) -> bool:
+    """Срок нарушен, если текущее время достигло дедлайна (включительно)."""
+    return now >= case.deadline
+
+
+async def _latest_open_case(db: AsyncSession, request_id: UUID) -> SlaCase | None:
+    result = await db.scalars(
+        select(SlaCase)
+        .where(SlaCase.request_id == request_id, SlaCase.state == SlaCaseState.OPEN)
+        .order_by(SlaCase.created_at.desc())
+        .limit(1)
+    )
+    return result.first()
+
+
+async def start_control(
+    db: AsyncSession,
+    request_id: UUID,
+    stage: SlaStage,
+    deadline: datetime,
+) -> SlaCase:
+    """Фиксирует начало контроля срока: дедлайн передаёт модуль 2.
+
+    Повторный вызов для той же заявки возвращает уже открытый случай
+    вместо создания дубликата.
+    """
+    existing = await _latest_open_case(db, request_id)
+    if existing is not None:
+        return existing
+    case = SlaCase(
+        request_id=request_id,
+        stage=stage,
+        state=SlaCaseState.OPEN,
+        deadline=deadline,
+    )
+    db.add(case)
+    return case
+
+
+async def close_control(db: AsyncSession, request_id: UUID, now: datetime) -> SlaCase:
+    """Закрывает контроль при успешном назначении без нарушения."""
+    case = await _latest_open_case(db, request_id)
+    if case is None:
+        raise LookupError(f"Нет открытого SLA-случая для заявки {request_id}")
+    case.state = SlaCaseState.RESOLVED
+    case.closed_at = now
+    return case
+
+
+async def register_escalation(
+    db: AsyncSession,
+    request_id: UUID,
+    stage: SlaStage,
+    deadline: datetime,
+    reason: SlaViolationReason,
+    details: dict[str, Any] | None,
+    now: datetime,
+) -> SlaCase:
+    """Регистрирует эскалацию SlaCase по контракту с модулем 2.
+
+    Повторная регистрация с той же причиной возвращает существующий
+    случай вместо создания дубликата.
+    """
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.request_id == request_id,
+            SlaCase.violation_reason == reason,
+            SlaCase.state == SlaCaseState.ESCALATED,
+        )
+        .limit(1)
+    )
+    existing = result.first()
+    if existing is not None:
+        return existing
+    case = SlaCase(
+        request_id=request_id,
+        stage=stage,
+        state=SlaCaseState.ESCALATED,
+        deadline=deadline,
+        violation_reason=reason,
+        details=details,
+        escalated_at=now,
+    )
+    db.add(case)
+    return case
+
+
+async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
+    """Возвращает открытые случаи с наступившим дедлайном.
+
+    Выборка из базы после перезапуска восстанавливает контроль
+    над всеми незакрытыми таймерами.
+    """
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.deadline <= now,
+        )
+        .order_by(SlaCase.deadline)
+    )
+    return list(result)
+
+
+def deadline_met(case: SlaCase, completed_at: datetime) -> bool:
+    """Срок прибытия соблюдён, если завершение не позже дедлайна (включительно)."""
+    return completed_at <= case.deadline
+
+
+async def complete_execution(
+    db: AsyncSession,
+    request_id: UUID,
+    completed_at: datetime,
+) -> SlaCase:
+    """Закрывает контроль исполнения при завершении заявки исполнителем.
+
+    Контроль исполнения открывается событием AssignmentConfirmedEvent
+    (стадия EXECUTION). Повторное завершение уже закрытого контроля
+    отклоняется: повторный вызов защищён от дублирования рейтинга.
+    """
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.request_id == request_id,
+            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.stage == SlaStage.EXECUTION,
+        )
+        .order_by(SlaCase.created_at.desc())
+        .limit(1)
+    )
+    case = result.first()
+    if case is None:
+        raise LookupError(f"Нет открытого контроля исполнения для заявки {request_id}")
+    case.state = SlaCaseState.RESOLVED
+    case.closed_at = completed_at
+    return case

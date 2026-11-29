@@ -1,0 +1,138 @@
+import os
+import uuid
+from datetime import datetime, timedelta, timezone
+from unittest import IsolatedAsyncioTestCase
+from unittest.mock import AsyncMock, patch
+
+T0 = datetime(2026, 11, 29, 12, 0, 0, tzinfo=timezone.utc)
+
+with patch.dict(os.environ, {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True):
+    from models.sla_case import SlaCaseState, SlaStage, SlaViolationReason
+    from schemas.selection_contracts import (
+        AssignmentConfirmedEvent,
+        EscalationEvent,
+        EscalationReason,
+        OfferNotification,
+    )
+    from services import module5_client
+    from services.module5_client import Module5ClientImpl
+
+
+def make_offer(**overrides):
+    values = {
+        "assignment_id": uuid.uuid4(),
+        "attempt_id": uuid.uuid4(),
+        "request_id": uuid.uuid4(),
+        "contractor_id": "contractor-1",
+        "company_name": "Тестовый эвакуатор",
+        "attempt_order": 1,
+        "city": "Санкт-Петербург",
+        "location_address": "Невский пр., 1",
+        "destination_address": "Лиговский пр., 10",
+        "vehicle_category": "sedan",
+        "expires_at": T0 + timedelta(seconds=60),
+    }
+    return OfferNotification(**{**values, **overrides})
+
+
+def make_confirmed(**overrides):
+    values = {
+        "assignment_id": uuid.uuid4(),
+        "request_id": uuid.uuid4(),
+        "contractor_id": "contractor-1",
+        "estimated_arrival_minutes": 25,
+        "assigned_at": T0,
+    }
+    return AssignmentConfirmedEvent(**{**values, **overrides})
+
+
+def make_escalation(**overrides):
+    values = {
+        "assignment_id": uuid.uuid4(),
+        "request_id": uuid.uuid4(),
+        "request_revision": 1,
+        "reason": EscalationReason.WINDOW_TIMEOUT,
+        "attempts_made": 3,
+        "details": {"window_expires_at": T0.isoformat()},
+        "escalated_at": T0,
+    }
+    return EscalationEvent(**{**values, **overrides})
+
+
+class _SessionContext:
+    def __init__(self, db):
+        self._db = db
+
+    async def __aenter__(self):
+        return self._db
+
+    async def __aexit__(self, *args):
+        return False
+
+
+def client_with(db):
+    factory = lambda: _SessionContext(db)  # noqa: E731
+    return Module5ClientImpl(session_factory=factory)
+
+
+class SendOfferTest(IsolatedAsyncioTestCase):
+    async def test_returns_delivery_result(self):
+        result = await client_with(AsyncMock()).send_offer(make_offer())
+        self.assertTrue(result.delivered)
+        self.assertEqual(result.channel, "log")
+        self.assertTrue(result.external_message_id)
+
+
+class NotifyAssignedTest(IsolatedAsyncioTestCase):
+    async def test_opens_execution_control_with_eta_deadline(self):
+        db = AsyncMock()
+        event = make_confirmed(estimated_arrival_minutes=25)
+        with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
+            await client_with(db).notify_assigned(event)
+        start.assert_awaited_once_with(
+            db, event.request_id, SlaStage.EXECUTION,
+            T0 + timedelta(minutes=25),
+        )
+        db.commit.assert_awaited_once()
+
+    async def test_without_eta_opens_no_control(self):
+        db = AsyncMock()
+        event = make_confirmed(estimated_arrival_minutes=None)
+        with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
+            await client_with(db).notify_assigned(event)
+        start.assert_not_awaited()
+
+
+class NotifyEscalationTest(IsolatedAsyncioTestCase):
+    async def test_reason_mapping_matches_contract(self):
+        expected = {
+            EscalationReason.NO_CANDIDATES: SlaViolationReason.NO_ELIGIBLE_CONTRACTORS,
+            EscalationReason.ALL_CANDIDATES_EXHAUSTED: SlaViolationReason.CANDIDATES_EXHAUSTED,
+            EscalationReason.WINDOW_TIMEOUT: SlaViolationReason.SLA_WINDOW_EXPIRED,
+            EscalationReason.RANKING_UNAVAILABLE: SlaViolationReason.PROVIDER_ERROR,
+        }
+        for source, target in expected.items():
+            self.assertIs(module5_client.REASON_MAP[source], target)
+
+    async def test_registers_case_and_returns_escalation_id(self):
+        db = AsyncMock()
+        case = AsyncMock(id=uuid.uuid4())
+        event = make_escalation()
+        with patch.object(module5_client.sla_service, "register_escalation", new=AsyncMock(return_value=case)) as register:
+            result = await client_with(db).notify_escalation(event)
+
+        kwargs = register.await_args.kwargs
+        self.assertEqual(kwargs["request_id"], event.request_id)
+        self.assertEqual(kwargs["stage"], SlaStage.ASSIGNMENT)
+        self.assertEqual(kwargs["deadline"], event.escalated_at)
+        self.assertEqual(kwargs["now"], event.escalated_at)
+        self.assertEqual(kwargs["reason"], SlaViolationReason.SLA_WINDOW_EXPIRED)
+        self.assertEqual(kwargs["details"]["assignment_id"], str(event.assignment_id))
+        self.assertEqual(kwargs["details"]["request_revision"], event.request_revision)
+        self.assertEqual(kwargs["details"]["attempts_made"], event.attempts_made)
+        self.assertEqual(kwargs["details"]["source_reason"], event.reason.value)
+        self.assertEqual(kwargs["details"]["window_expires_at"], event.details["window_expires_at"])
+
+        self.assertTrue(result.accepted)
+        self.assertEqual(result.escalation_id, str(case.id))
+        db.commit.assert_awaited_once()

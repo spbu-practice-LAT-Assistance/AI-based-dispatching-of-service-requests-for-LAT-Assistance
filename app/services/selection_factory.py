@@ -22,6 +22,10 @@ def create_ranking_client(settings: Settings) -> RankingClient:
 def create_module5_client(settings: Settings) -> Module5Client:
     if settings.SELECTION_NOTIFICATION_PROVIDER == "mock":
         return MockModule5Client()
+    if settings.SELECTION_NOTIFICATION_PROVIDER == "module5":
+        from services.module5_client import Module5ClientImpl
+
+        return Module5ClientImpl()
     raise NotificationServiceError(
         f"Провайдер уведомлений/эскалаций '{settings.SELECTION_NOTIFICATION_PROVIDER}' ещё не подключён"
     )

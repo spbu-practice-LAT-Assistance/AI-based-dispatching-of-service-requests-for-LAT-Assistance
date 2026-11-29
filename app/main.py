@@ -21,6 +21,7 @@ import redis_client
 from routers.assignments import router as assignments_router
 from routers.requests import router as requests_router
 from routers.routing import router as routing_router
+from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
 
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
@@ -81,6 +82,7 @@ Instrumentator().instrument(app).expose(app, endpoint="/metrics")
 app.include_router(requests_router)
 app.include_router(assignments_router)
 app.include_router(routing_router)
+app.include_router(sla_router)
 
 
 @app.exception_handler(RequestValidationError)

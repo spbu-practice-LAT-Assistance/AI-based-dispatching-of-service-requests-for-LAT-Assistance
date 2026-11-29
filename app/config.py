@@ -16,6 +16,8 @@ class Settings(NLPSettings):
     ROUTING_DEMO_ENABLED: bool = False
     YANDEX_ROUTER_API_KEY: SecretStr | None = Field(default=None, exclude=True, repr=False)
     YANDEX_ROUTER_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
+    # Пороги SLA (окно подбора, тайм-аут попытки) владеет модуль 2
+    # и передаёт дедлайны модулю 5 через SlaServiceProtocol.
 
     # Настройки модуля 2 (подбор и назначение)
     SELECTION_RANKING_PROVIDER: Literal["mock", "module3"] = "mock"
