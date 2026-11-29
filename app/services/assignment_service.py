@@ -33,7 +33,6 @@ from services.request_dispatch import RequestDispatchService
 from services.request_history import record_status_transition
 from services.selection_contracts import (
     Module5Client,
-    NotificationServiceError,
     RankingClient,
     RankingServiceError,
 )
@@ -163,6 +162,11 @@ class AssignmentService:
                 window_expires_at=window_expires_at,
             )
 
+        ranked_candidates = sorted(
+            ranking_response.candidates,
+            key=lambda candidate: (candidate.rank, str(candidate.contractor_id)),
+        )
+
         # 4. Сохраняем Recommendation, Assignment и запускаем попытку №1
         action = _PostCommitAction()
         async with self._sessions.begin() as db:
@@ -171,7 +175,7 @@ class AssignmentService:
                 request_revision=snapshot.revision,
                 rules_version=ranking_response.rules_version,
                 candidates=[
-                    c.model_dump(mode="json") for c in ranking_response.candidates
+                    c.model_dump(mode="json") for c in ranked_candidates
                 ],
             )
             db.add(recommendation)
@@ -193,7 +197,7 @@ class AssignmentService:
             action = await self._advance_or_escalate_locked(
                 db,
                 assignment,
-                recommendation_candidates=ranking_response.candidates,
+                recommendation_candidates=ranked_candidates,
                 tried_contractor_ids=set(),
                 now=current_time,
             )
@@ -229,7 +233,11 @@ class AssignmentService:
             elif current_time >= attempt.expires_at or current_time >= assignment.window_expires_at:
                 attempt.status = AttemptStatus.TIMEOUT
                 attempt.late_response_at = current_time
-                attempt.reason = "attempt_timeout"
+                attempt.reason = (
+                    "window_timeout"
+                    if current_time >= assignment.window_expires_at
+                    else "attempt_timeout"
+                )
                 action = await self._advance_or_escalate_locked(
                     db,
                     assignment,
@@ -322,6 +330,22 @@ class AssignmentService:
                 or assignment.status != AssignmentStatus.SEARCHING
             ):
                 raise AttemptConflictError("attempt_not_active")
+            elif current_time >= attempt.expires_at or current_time >= assignment.window_expires_at:
+                attempt.status = AttemptStatus.TIMEOUT
+                attempt.late_response_at = current_time
+                attempt.reason = (
+                    "window_timeout"
+                    if current_time >= assignment.window_expires_at
+                    else "attempt_timeout"
+                )
+                action = await self._advance_or_escalate_locked(
+                    db,
+                    assignment,
+                    recommendation_candidates=self._parse_recommendation(assignment),
+                    tried_contractor_ids={a.contractor_id for a in assignment.attempts},
+                    now=current_time,
+                )
+                expired_error = True
             else:
                 attempt.status = AttemptStatus.REJECTED
                 attempt.responded_at = current_time
@@ -524,10 +548,14 @@ class AssignmentService:
     def _parse_recommendation(assignment: Assignment) -> list[RankedCandidate]:
         if assignment.recommendation is None or not assignment.recommendation.candidates:
             return []
-        return [
+        candidates = [
             RankedCandidate.model_validate(item)
             for item in assignment.recommendation.candidates
         ]
+        return sorted(
+            candidates,
+            key=lambda candidate: (candidate.rank, str(candidate.contractor_id)),
+        )
 
     async def _advance_or_escalate_locked(
         self,
@@ -687,5 +715,5 @@ class AssignmentService:
                 await self._module5_client.notify_assigned(action.confirmed)
             if action.escalation is not None:
                 await self._module5_client.notify_escalation(action.escalation)
-        except NotificationServiceError:
+        except Exception:
             logger.exception("Ошибка отправки события в МС5 после фиксации транзакции")
