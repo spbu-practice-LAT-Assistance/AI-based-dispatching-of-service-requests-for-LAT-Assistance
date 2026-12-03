@@ -1,6 +1,9 @@
 import unittest
 
-from services.contractor_rating import RatingPolicy, proximity_bonus
+from _isolated_settings import isolated_settings
+
+with isolated_settings():
+    from services.contractor_rating import RatingPolicy, proximity_bonus
 
 
 class ProximityBonusTests(unittest.TestCase):
