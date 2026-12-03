@@ -1,13 +1,16 @@
 from __future__ import annotations
 
+import asyncio
 import logging
 import math
 import uuid
+from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from sqlalchemy import exists, or_, select
+from sqlalchemy.exc import DBAPIError, TimeoutError as SQLAlchemyTimeoutError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from sqlalchemy.orm import selectinload
 
@@ -20,6 +23,7 @@ from models.assignment import (
     Recommendation,
 )
 from models.contractor import Contractor
+from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as DispatchState
 from models.request import RequestStatus, ServiceRequest
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
@@ -29,12 +33,17 @@ from schemas.selection_contracts import (
     RankedCandidate,
 )
 from services.candidate_filter import build_ranking_request, select_candidates
-from services.request_dispatch import RequestDispatchService
+from services.dispatch_operations import (
+    ACTIVE_STATES, acquire, bound_lock_wait, database_now, existing_result, finish, lock_operation, lock_request,
+    log_transition, owns, preparation_remaining, schedule_retry,
+)
+from services.request_dispatch import (
+    DispatchError, DispatchSnapshot, RequestDispatchService, build_dispatch_snapshot, check_dispatch_readiness,
+)
 from services.request_history import record_status_transition
 from services.selection_contracts import (
     Module5Client,
     RankingClient,
-    RankingServiceError,
 )
 from services.selection_factory import create_module5_client, create_ranking_client
 
@@ -69,11 +78,33 @@ class AttemptExpiredError(AssignmentError):
         super().__init__("attempt_expired", "Срок ответа по попытке истёк")
 
 
+class DispatchOwnershipLost(AssignmentError):
+    def __init__(self) -> None:
+        super().__init__("dispatch_ownership_lost")
+
+
 @dataclass(frozen=True)
 class _PostCommitAction:
     offer: OfferNotification | None = None
     confirmed: AssignmentConfirmedEvent | None = None
     escalation: EscalationEvent | None = None
+
+
+@dataclass(frozen=True)
+class _PreparedAssignment:
+    candidates: tuple[RankedCandidate, ...] = ()
+    rules_version: str | None = None
+    escalation_reason: EscalationReason | None = None
+    details: dict[str, Any] | None = None
+
+
+def _temporary_preparation_failure(exc: Exception) -> bool:
+    if isinstance(exc, (TimeoutError, ConnectionError, SQLAlchemyTimeoutError)):
+        return True
+    if isinstance(exc, DBAPIError):
+        sqlstate = getattr(exc.orig, "sqlstate", "") or ""
+        return exc.connection_invalidated or sqlstate.startswith("08") or sqlstate in {"40001", "40P01", "57P01"}
+    return False
 
 
 def _utc_now(now: datetime | None = None) -> datetime:
@@ -104,26 +135,175 @@ class AssignmentService:
     ) -> None:
         self._sessions = sessions
         self._settings = app_settings
-        self._dispatch_service = RequestDispatchService(sessions)
+        self._dispatch_service = RequestDispatchService(sessions, app_settings)
         self._ranking_client = ranking_client or create_ranking_client(app_settings)
         self._module5_client = module5_client or create_module5_client(app_settings)
 
-    async def start_assignment(
-        self,
-        request_id: uuid.UUID,
-        *,
-        now: datetime | None = None,
-    ) -> Assignment:
-        """Принимает готовую заявку от МС1, ранжирует топ-10 через МС3 и запускает каскад."""
-        current_time = _utc_now(now)
-        window_expires_at = current_time + timedelta(
-            seconds=self._settings.SELECTION_WINDOW_TIMEOUT_SECONDS
-        )
+    async def start_assignment(self, request_id: uuid.UUID) -> Assignment:
+        """Принимает готовую ревизию и возвращает зафиксированное назначение."""
+        token = uuid.uuid4()
+        snapshot = await self._dispatch_service.claim_dispatch(request_id, owner_token=token)
+        return await self._run_owned_dispatch(snapshot, token)
 
-        # 1. Атомарно забираем заявку у МС1 (parsed -> dispatching)
-        snapshot = await self._dispatch_service.claim_dispatch(request_id)
+    async def _run_owned_dispatch(self, snapshot: DispatchSnapshot, token: uuid.UUID) -> Assignment:
+        async with self._sessions() as db:
+            operation = await db.scalar(select(DispatchOperation).where(
+                DispatchOperation.request_id == snapshot.id, DispatchOperation.request_revision == snapshot.revision,
+            ))
+            now = await database_now(db)
+            if not owns(operation, token, now):
+                raise DispatchOwnershipLost()
+            remaining = preparation_remaining(operation, now, self._settings)
 
-        # 2. Жёсткий фильтр + топ-10 ближайших (без блокировки)
+        heartbeat = asyncio.create_task(self._maintain_dispatch_lease(snapshot, token))
+        try:
+            try:
+                async with asyncio.timeout(max(0, remaining)):
+                    if remaining <= 0:
+                        raise TimeoutError("dispatch_preparation_budget")
+                    prepared = await self._prepare_assignment(snapshot)
+            except Exception as exc:
+                result_id = await self._record_preparation_error(snapshot, token, exc)
+                if result_id is not None:
+                    return await self.get_assignment(result_id)
+                raise
+        finally:
+            heartbeat.cancel()
+            with suppress(asyncio.CancelledError):
+                await heartbeat
+
+        assignment_id, action = await self._finalize_dispatch(snapshot, token, prepared)
+        if action is not None:
+            await self._execute_post_commit(action)
+        if assignment_id is None:
+            raise AssignmentError("dispatch_unresolved")
+        return await self.get_assignment(assignment_id)
+
+    async def _maintain_dispatch_lease(self, snapshot: DispatchSnapshot, token: uuid.UUID) -> None:
+        try:
+            while True:
+                await asyncio.sleep(self._settings.DISPATCH_LEASE_SECONDS / 3)
+                if not await self._renew_dispatch_lease(snapshot, token):
+                    return
+        except Exception as exc:
+            logger.warning("dispatch lease renewal interrupted request_id=%s error_type=%s", snapshot.id, type(exc).__name__)
+
+    async def _renew_dispatch_lease(self, snapshot: DispatchSnapshot, token: uuid.UUID) -> bool:
+        async with self._sessions.begin() as db:
+            request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
+            if (
+                not owns(operation, token, now) or request.status != RequestStatus.DISPATCHING
+                or request.revision != snapshot.revision or request.validated_revision != snapshot.revision
+            ):
+                if operation is not None:
+                    log_transition(operation, "renewal_rejected")
+                return False
+            operation.lease_expires_at = min(
+                operation.deadline_at, now + timedelta(seconds=self._settings.DISPATCH_LEASE_SECONDS),
+            )
+            operation.updated_at = now
+        return True
+
+    async def recover_dispatch(self, request_id: uuid.UUID, revision: int) -> None:
+        token = uuid.uuid4()
+        async with self._sessions.begin() as db:
+            request, operation, now = await self._lock_dispatch(db, request_id, revision)
+            if operation is None or operation.status not in ACTIVE_STATES:
+                return
+            due_at = operation.lease_expires_at or operation.next_attempt_at
+            if now < due_at:
+                return
+            resolved, _ = await self._resolve_existing_dispatch(db, request, operation)
+            if resolved:
+                return
+            now = await database_now(db)
+            if preparation_remaining(operation, now, self._settings) <= 0:
+                await self._fail_dispatch(db, request, operation, "budget_exhausted")
+                return
+            if operation.attempt_count >= self._settings.DISPATCH_MAX_ATTEMPTS:
+                await self._fail_dispatch(db, request, operation, "attempts_exhausted")
+                return
+            acquire(operation, token, now, self._settings)
+            snapshot = build_dispatch_snapshot(request)
+            log_transition(operation, "recovered")
+        await self._run_owned_dispatch(snapshot, token)
+
+    async def _lock_dispatch(
+        self, db: AsyncSession, request_id: uuid.UUID, revision: int,
+    ) -> tuple[ServiceRequest | None, DispatchOperation | None, datetime]:
+        await bound_lock_wait(db, self._settings)
+        request = await lock_request(db, request_id)
+        operation = await lock_operation(db, request_id, revision) if request is not None else None
+        return request, operation, await database_now(db)
+
+    async def _resolve_existing_dispatch(
+        self, db: AsyncSession, request: ServiceRequest, operation: DispatchOperation,
+        *, token: uuid.UUID | None = None,
+    ) -> tuple[bool, uuid.UUID | None]:
+        result_id = None
+        code = None
+        if request.revision != operation.request_revision or request.validated_revision != operation.request_revision:
+            code = "revision_mismatch"
+        else:
+            result_id, code = await existing_result(db, request.id, operation.request_revision)
+            if result_id is None and code is None:
+                try:
+                    check_dispatch_readiness(request, claimed=True)
+                except DispatchError:
+                    code = "claimed_request_invalid"
+        now = await database_now(db)
+        if token is not None:
+            self._assert_dispatch_owner(operation, token, now)
+        if result_id is not None:
+            finish(operation, DispatchState.COMPLETED, now)
+            log_transition(operation, "existing_result")
+            return True, result_id
+        if code:
+            finish(operation, DispatchState.MANUAL_REVIEW, now, code)
+            log_transition(operation, "manual_review")
+            return True, None
+        return False, None
+
+    async def _fail_dispatch(
+        self, db: AsyncSession, request: ServiceRequest, operation: DispatchOperation, code: str,
+        *, token: uuid.UUID | None = None,
+    ) -> None:
+        await record_status_transition(db, request, RequestStatus.ESCALATED, f"dispatch_{code}")
+        await db.flush()
+        now = await database_now(db)
+        if token is not None:
+            self._assert_dispatch_owner(operation, token, now)
+        finish(operation, DispatchState.FAILED, now, code)
+        log_transition(operation, "failed")
+
+    async def _record_preparation_error(
+        self, snapshot: DispatchSnapshot, token: uuid.UUID, exc: Exception,
+    ) -> uuid.UUID | None:
+        async with self._sessions.begin() as db:
+            request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
+            if not owns(operation, token, now):
+                if operation is not None:
+                    log_transition(operation, "retry_rejected")
+                return None
+            resolved, result_id = await self._resolve_existing_dispatch(db, request, operation, token=token)
+            if resolved:
+                return result_id
+            now = await database_now(db)
+            if not owns(operation, token, now):
+                return None
+            delay = min(2 ** (operation.attempt_count - 1), 8)
+            if not _temporary_preparation_failure(exc):
+                await self._fail_dispatch(db, request, operation, "preparation_error", token=token)
+            elif preparation_remaining(operation, now, self._settings) <= delay:
+                await self._fail_dispatch(db, request, operation, "budget_exhausted", token=token)
+            elif operation.attempt_count >= self._settings.DISPATCH_MAX_ATTEMPTS:
+                await self._fail_dispatch(db, request, operation, "attempts_exhausted", token=token)
+            else:
+                schedule_retry(operation, now, now + timedelta(seconds=delay), "temporary_preparation_error")
+                log_transition(operation, "retry_scheduled")
+        return None
+
+    async def _prepare_assignment(self, snapshot: DispatchSnapshot) -> _PreparedAssignment:
         async with self._sessions() as db:
             selection = await select_candidates(
                 db,
@@ -132,86 +312,88 @@ class AssignmentService:
             )
 
         if not selection.candidates:
-            return await self._create_escalated_assignment(
-                request_id=snapshot.id,
-                request_revision=snapshot.revision,
-                reason=EscalationReason.NO_CANDIDATES,
+            return _PreparedAssignment(
+                escalation_reason=EscalationReason.NO_CANDIDATES,
                 details={
                     "total_available_checked": selection.total_available_checked,
                     "rejected_counts": selection.rejected_counts,
                 },
-                started_at=current_time,
-                window_expires_at=window_expires_at,
             )
 
-        # 3. Запрос ранжирования в МС3 (вне транзакции БД)
         ranking_request = build_ranking_request(snapshot, selection.candidates)
         try:
             ranking_response = await self._ranking_client.rank_candidates(ranking_request)
-        except (RankingServiceError, Exception) as exc:
-            logger.exception("Ошибка ранжирования в МС3 для request_id=%s", snapshot.id)
-            return await self._create_escalated_assignment(
-                request_id=snapshot.id,
-                request_revision=snapshot.revision,
-                reason=EscalationReason.RANKING_UNAVAILABLE,
-                details={"error": str(exc)},
-                started_at=current_time,
-                window_expires_at=window_expires_at,
+        except Exception as exc:
+            if _temporary_preparation_failure(exc):
+                raise
+            logger.warning("Ранжирование недоступно request_id=%s error_type=%s", snapshot.id, type(exc).__name__)
+            return _PreparedAssignment(
+                escalation_reason=EscalationReason.RANKING_UNAVAILABLE, details={"error": "ranking_unavailable"},
             )
 
         if not ranking_response.candidates:
-            return await self._create_escalated_assignment(
-                request_id=snapshot.id,
-                request_revision=snapshot.revision,
-                reason=EscalationReason.NO_CANDIDATES,
+            return _PreparedAssignment(
+                escalation_reason=EscalationReason.NO_CANDIDATES,
                 details={"rules_version": ranking_response.rules_version},
-                started_at=current_time,
-                window_expires_at=window_expires_at,
             )
 
-        ranked_candidates = sorted(
-            ranking_response.candidates,
-            key=lambda candidate: (candidate.rank, str(candidate.contractor_id)),
+        return _PreparedAssignment(
+            candidates=tuple(sorted(ranking_response.candidates, key=lambda c: (c.rank, str(c.contractor_id)))),
+            rules_version=ranking_response.rules_version,
         )
 
-        # 4. Сохраняем Recommendation, Assignment и запускаем попытку №1
-        action = _PostCommitAction()
+    async def _finalize_dispatch(
+        self, snapshot: DispatchSnapshot, token: uuid.UUID, prepared: _PreparedAssignment,
+    ) -> tuple[uuid.UUID | None, _PostCommitAction | None]:
         async with self._sessions.begin() as db:
+            request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
+            self._assert_dispatch_owner(operation, token, now)
+            resolved, result_id = await self._resolve_existing_dispatch(db, request, operation, token=token)
+            if resolved:
+                return result_id, None
+            now = await database_now(db)
+            self._assert_dispatch_owner(operation, token, now)
+            assignment, action = await self._persist_first_assignment(db, operation, prepared, now)
+            finished_at = await database_now(db)
+            self._assert_dispatch_owner(operation, token, finished_at)
+            finish(operation, DispatchState.COMPLETED, finished_at)
+            log_transition(operation, "completed")
+            return assignment.id, action
+
+    @staticmethod
+    def _assert_dispatch_owner(operation: DispatchOperation | None, token: uuid.UUID, now: datetime) -> None:
+        if not owns(operation, token, now):
+            if operation is not None:
+                log_transition(operation, "finalization_rejected")
+            raise DispatchOwnershipLost()
+
+    async def _persist_first_assignment(
+        self, db: AsyncSession, operation: DispatchOperation, prepared: _PreparedAssignment, now: datetime,
+    ) -> tuple[Assignment, _PostCommitAction]:
+        recommendation = None
+        if prepared.candidates:
             recommendation = Recommendation(
-                request_id=snapshot.id,
-                request_revision=snapshot.revision,
-                rules_version=ranking_response.rules_version,
-                candidates=[
-                    c.model_dump(mode="json") for c in ranked_candidates
-                ],
+                request_id=operation.request_id, request_revision=operation.request_revision,
+                rules_version=prepared.rules_version,
+                candidates=[candidate.model_dump(mode="json") for candidate in prepared.candidates],
             )
-            db.add(recommendation)
-            await db.flush()
-
-            assignment = Assignment(
-                request_id=snapshot.id,
-                request_revision=snapshot.revision,
-                recommendation_id=recommendation.id,
-                status=AssignmentStatus.SEARCHING,
-                current_attempt_order=0,
-                window_started_at=current_time,
-                window_expires_at=window_expires_at,
+        assignment = Assignment(
+            request_id=operation.request_id, request_revision=operation.request_revision,
+            recommendation=recommendation, status=AssignmentStatus.SEARCHING, current_attempt_order=0,
+            window_started_at=operation.created_at, window_expires_at=operation.cascade_deadline_at,
+        )
+        db.add(assignment)
+        await db.flush()
+        if prepared.escalation_reason is not None:
+            action = await self._escalate_locked(
+                db, assignment, reason=prepared.escalation_reason, details=prepared.details or {}, now=now,
             )
-            db.add(assignment)
-            await db.flush()
-
-            assignment_id = assignment.id
+        else:
             action = await self._advance_or_escalate_locked(
-                db,
-                assignment,
-                recommendation_candidates=ranked_candidates,
-                tried_contractor_ids=set(),
-                now=current_time,
+                db, assignment, recommendation_candidates=list(prepared.candidates), tried_contractor_ids=set(), now=now,
             )
-
-        # 5. Отправляем уведомление в МС5 вне транзакции
-        await self._execute_post_commit(action)
-        return await self.get_assignment(assignment_id)
+        await db.flush()
+        return assignment, action
 
     async def accept_attempt(
         self,
@@ -471,58 +653,6 @@ class AssignmentService:
             )
 
     # --- Внутренние хелперы ---
-
-    async def _create_escalated_assignment(
-        self,
-        *,
-        request_id: uuid.UUID,
-        request_revision: int,
-        reason: EscalationReason,
-        details: dict[str, Any],
-        started_at: datetime,
-        window_expires_at: datetime,
-    ) -> Assignment:
-        async with self._sessions.begin() as db:
-            assignment = Assignment(
-                request_id=request_id,
-                request_revision=request_revision,
-                status=AssignmentStatus.ESCALATED,
-                current_attempt_order=0,
-                window_started_at=started_at,
-                window_expires_at=window_expires_at,
-                escalation_reason=reason.value,
-                escalation_details=details,
-                completed_at=started_at,
-            )
-            db.add(assignment)
-            await db.flush()
-
-            request = await db.scalar(
-                select(ServiceRequest)
-                .where(ServiceRequest.id == request_id)
-                .with_for_update()
-            )
-            if request is not None and request.status == RequestStatus.DISPATCHING:
-                await record_status_transition(
-                    db,
-                    request,
-                    RequestStatus.ESCALATED,
-                    f"assignment_{reason.value}",
-                )
-
-            assignment_id = assignment.id
-            event = EscalationEvent(
-                assignment_id=assignment.id,
-                request_id=request_id,
-                request_revision=request_revision,
-                reason=reason,
-                attempts_made=0,
-                details=details,
-                escalated_at=started_at,
-            )
-
-        await self._execute_post_commit(_PostCommitAction(escalation=event))
-        return await self.get_assignment(assignment_id)
 
     async def _load_assignment_for_update(
         self,
