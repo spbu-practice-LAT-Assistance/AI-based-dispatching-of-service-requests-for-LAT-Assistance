@@ -847,12 +847,22 @@ class AssignmentService:
         return _PostCommitAction(escalation=event)
 
     async def _execute_post_commit(self, action: _PostCommitAction) -> None:
+        event_type = "unknown"
+        assignment_id = None
         try:
             if action.offer is not None:
+                event_type, assignment_id = "offer", action.offer.assignment_id
                 await self._module5_client.send_offer(action.offer)
             if action.confirmed is not None:
+                event_type, assignment_id = "confirmed", action.confirmed.assignment_id
                 await self._module5_client.notify_assigned(action.confirmed)
             if action.escalation is not None:
+                event_type, assignment_id = "escalation", action.escalation.assignment_id
                 await self._module5_client.notify_escalation(action.escalation)
-        except Exception:
-            logger.exception("Ошибка отправки события в МС5 после фиксации транзакции")
+        except Exception as exc:
+            logger.error(
+                "Ошибка события МС5 после фиксации транзакции event_type=%s assignment_id=%s error_type=%s",
+                event_type,
+                assignment_id,
+                type(exc).__name__,
+            )
