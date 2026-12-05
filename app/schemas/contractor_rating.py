@@ -15,13 +15,13 @@ class ContractorOut(BaseModel):
 
 class RatingCandidate(BaseModel):
     contractor_id: str
-    truck_id: str
+    truck_id: str | None = None
     truck: TowTruck
 
 
 class RankedCandidate(BaseModel):
     contractor_id: str
-    truck_id: str
+    truck_id: str | None = None
     rank: int
     score: float
     eta_to_pickup_seconds: float

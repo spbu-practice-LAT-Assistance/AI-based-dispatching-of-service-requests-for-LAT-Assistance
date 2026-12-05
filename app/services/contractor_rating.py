@@ -194,8 +194,8 @@ class ContractorRatingService:
             if plan.status == RouteStatus.OK and plan.approach is not None
         ]
         if not eligible:
-            # При разных сбоях сначала сообщаем об уточнении, затем об ошибке провайдера.
-            for status in (RouteStatus.NEEDS_CLARIFICATION, RouteStatus.PROVIDER_ERROR, RouteStatus.NO_ROUTE):
+            # При полном сбое сначала сообщаем об ошибке провайдера.
+            for status in (RouteStatus.PROVIDER_ERROR, RouteStatus.NEEDS_CLARIFICATION, RouteStatus.NO_ROUTE):
                 failures = [plan for plan in plans if plan.status == status]
                 if failures:
                     missing_fields = tuple(sorted({field for plan in failures for field in plan.missing_fields}))
@@ -223,7 +223,7 @@ class ContractorRatingService:
             )
             for candidate, eta in eligible
         ]
-        scored.sort(key=lambda entry: (-entry[2], entry[1], entry[0].contractor_id, entry[0].truck_id))
+        scored.sort(key=lambda entry: (-entry[2], entry[1], entry[0].contractor_id, (entry[0].truck_id or "")))
         return RatingResult(
             status=RouteStatus.OK, rules_version=version,
             ranked_candidates=[
