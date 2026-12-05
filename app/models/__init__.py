@@ -7,6 +7,7 @@ from models.assignment import (
 )
 from models.contractor import Contractor, ContractorOrder, ContractorRating
 from models.customer import Customer
+from models.dispatch_operation import DispatchOperation, DispatchOperationStatus
 from models.request import ServiceRequest
 from models.request_history import RequestStatusHistory
 from models.sla_case import (
@@ -25,6 +26,8 @@ __all__ = [
     "ContractorOrder",
     "ContractorRating",
     "Customer",
+    "DispatchOperation",
+    "DispatchOperationStatus",
     "Recommendation",
     "RequestStatusHistory",
     "ServiceRequest",

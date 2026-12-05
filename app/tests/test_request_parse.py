@@ -13,6 +13,7 @@ from pydantic import ValidationError
 from sqlalchemy import delete, func, select
 
 import test_request_processing as fixtures
+from models.assignment import Assignment, AssignmentAttempt, Recommendation
 from nlp_config import NLPSettings
 from schemas.nlp import NLPResult
 from schemas.request import ServiceRequestListResponse, ServiceRequestResponse
@@ -622,14 +623,49 @@ class RequestParsePostgresTest(fixtures.RequestProcessingPostgresFixture):
         # Keep later list checks in this same temporary database usable.
         await self.adjust_attempt(request_id, parsed_data=None)
 
-    async def test_assign_remains_blocked_even_when_parse_is_ready(self):
+    async def test_assign_rejects_an_edited_revision_until_it_is_validated(self):
         request_id = await self.create(**ready_fields())
-        self.assertEqual((await self.parse(request_id))["status"], "parsed")
+
+        async def cleanup():
+            async with self.sessions.begin() as db:
+                await db.execute(delete(Assignment).where(Assignment.request_id == request_id))
+                await db.execute(delete(Recommendation).where(Recommendation.request_id == request_id))
+            await self.remove_http_regression_request(request_id)
+
+        self.addAsyncCleanup(cleanup)
+        checked = await self.parse(request_id)
+        self.assertEqual((checked["status"], checked["revision"], checked["validated_revision"]), ("parsed", 1, 1))
+        updated = await self.client.patch(f"{API}/{request_id}", json={
+            "destination_address": "Учебный бокс Север", "expected_revision": 1,
+        })
+        self.assertEqual(updated.status_code, 200, updated.text)
+        revised = updated.json()
+        self.assertEqual((revised["status"], revised["revision"], revised["validated_revision"]), ("new", 2, None))
+
+        table = fixtures.ServiceRequest.__table__
+        async with self.sessions() as db:
+            before_fields = (await db.execute(select(table).where(table.c.id == request_id))).mappings().one()
         before = await self.snapshot(request_id)
-        assigned = await self.client.post(f"{API}/{request_id}/assign")
+        with patch("services.assignment_service.select_candidates", new_callable=AsyncMock) as select_candidates:
+            assigned = await self.client.post(f"{API}/{request_id}/assign")
         self.assertEqual(assigned.status_code, 409)
         self.assertEqual(assigned.json(), {"detail": "request_not_ready"})
+        select_candidates.assert_not_awaited()
         self.assertEqual(await self.snapshot(request_id), before)
+
+        async with self.sessions() as db:
+            after_fields = (await db.execute(select(table).where(table.c.id == request_id))).mappings().one()
+            self.assertEqual(after_fields, before_fields)
+            self.assertEqual((after_fields["revision"], after_fields["validated_revision"]), (2, None))
+            assignments = select(Assignment.id).where(Assignment.request_id == request_id)
+            related = (
+                ("recommendations", select(Recommendation.id).where(Recommendation.request_id == request_id)),
+                ("assignments", assignments),
+                ("attempts", select(AssignmentAttempt.id).where(AssignmentAttempt.assignment_id.in_(assignments))),
+            )
+            for name, query in related:
+                with self.subTest(table=name):
+                    self.assertEqual((await db.scalars(query)).all(), [])
 
     async def remove_http_regression_request(self, request_id):
         async with self.sessions.begin() as db:

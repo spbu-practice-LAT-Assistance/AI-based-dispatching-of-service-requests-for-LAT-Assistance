@@ -17,7 +17,6 @@
 уведомления/эскалации идут через реальный Module5ClientImpl модуля 5.
 """
 
-import os
 import uuid
 from datetime import timedelta
 from unittest import IsolatedAsyncioTestCase, skipUnless
@@ -29,13 +28,11 @@ from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import test_request_parse as parse_fixtures
 import test_request_processing as fixtures
+from _isolated_settings import isolated_settings
 from nlp_config import NLPSettings
 
 
-with (
-    patch.dict(NLPSettings.model_config, {"env_file": None}),
-    patch.dict("os.environ", {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True),
-):
+with isolated_settings():
     import database
     from config import Settings
     from main import app
@@ -47,13 +44,13 @@ with (
     from services.module5_client import Module5ClientImpl
 
 
-SELECTION_SETTINGS = Settings(
-    _env_file=None,
-    SELECTION_RANKING_PROVIDER="mock",
-    SELECTION_NOTIFICATION_PROVIDER="module5",
-    SELECTION_ATTEMPT_TIMEOUT_SECONDS=60,
-    SELECTION_WINDOW_TIMEOUT_SECONDS=240,
-)
+    SELECTION_SETTINGS = Settings(
+        _env_file=None,
+        SELECTION_RANKING_PROVIDER="mock",
+        SELECTION_NOTIFICATION_PROVIDER="module5",
+        SELECTION_ATTEMPT_TIMEOUT_SECONDS=60,
+        SELECTION_WINDOW_TIMEOUT_SECONDS=240,
+    )
 
 
 @skipUnless(fixtures.DATABASE_URL, "Set LAT_PROCESSING_TEST_DATABASE_URL for isolated PostgreSQL tests")

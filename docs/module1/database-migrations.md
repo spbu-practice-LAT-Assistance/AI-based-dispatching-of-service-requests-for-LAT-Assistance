@@ -2,6 +2,8 @@
 
 MS1.3.2 · Issue #12 · Родительская задача Issue #5
 
+> Здесь описана миграция ранней схемы МС1. Для текущего приложения ожидается `0007_dispatch_operations`. Порядок запуска и актуальную цепочку ревизий см. в [quickstart](../quickstart.md#цепочка-миграций).
+
 ## Ревизия и изменение схемы
 
 Ревизия `0002_module1_models` следует за `0001_service_requests`. Каталог миграций содержит обе ревизии. [Миграция 0002](../../app/migrations/versions/0002_module1_models.py)
@@ -31,7 +33,7 @@ docker compose run --rm --no-deps app pixi run --locked alembic current --check-
 docker compose run --rm --no-deps app pixi run --locked alembic check
 ```
 
-Ожидаемая текущая ревизия — `0002_module1_models (head)`. Для схемы без истории Alembic сначала выполните сверку с базовой ревизией по инструкции инфраструктуры. [Переход существующей базы на Alembic](infrastructure.md#существующая-база-без-истории-alembic)
+Для исторического стенда МС1 ожидаемая ревизия на этом этапе — `0002_module1_models`. Для схемы без истории Alembic сначала выполните сверку с базовой ревизией по инструкции инфраструктуры. [Переход существующей базы на Alembic](infrastructure.md#существующая-база-без-истории-alembic).
 
 ## Фактические проверки MS1.3.2
 

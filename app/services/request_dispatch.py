@@ -7,14 +7,17 @@ from typing import Literal
 
 from asyncpg import InterfaceError, PostgresError
 from pydantic import TypeAdapter, ValidationError
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from config import Settings, settings
+from models.dispatch_operation import DispatchOperation
 from models.request import RequestStatus, ServiceRequest
 from schemas.nlp import CONDITION_PATHS
 from schemas.parse_storage import StoredParseResult
 from schemas.request import ServiceRequestUpdate
+from services.dispatch_operations import has_dispatch_records, lock_request, log_transition, new_operation
 from services.request_history import record_status_transition
 from services.request_merge import NONBLOCKING_CONFLICT_FIELDS, MergeConflict, MergeDiagnostics, MergeResult
 from services.request_normalization import normalize_nlp_fields, normalize_request_fields
@@ -78,12 +81,13 @@ def dispatch_already_started(request: ServiceRequest) -> bool:
     return request.status in _HANDED_OFF_STATUSES or request.assigned_contractor_id is not None
 
 
-def check_dispatch_readiness(request: ServiceRequest) -> None:
+def check_dispatch_readiness(request: ServiceRequest, *, claimed: bool = False) -> None:
     """Check an internal saved card without writing it or acquiring dispatch rights."""
-    if dispatch_already_started(request):
+    if not claimed and dispatch_already_started(request):
         raise DispatchError(DispatchCode.ALREADY_STARTED)
+    expected_status = RequestStatus.DISPATCHING if claimed else RequestStatus.PARSED
     if (
-        request.status != RequestStatus.PARSED
+        request.status != expected_status or request.assigned_contractor_id is not None
         or type(request.revision) is not int or request.revision <= 0
         or type(request.validated_revision) is not int or request.validated_revision != request.revision
         or request.service_type != "towing" or request.missing_fields != []
@@ -140,32 +144,48 @@ def check_dispatch_readiness(request: ServiceRequest) -> None:
         raise DispatchError(DispatchCode.NOT_READY)
 
 
-class RequestDispatchService:
-    def __init__(self, sessions: async_sessionmaker[AsyncSession]) -> None:
-        self._sessions = sessions
+def build_dispatch_snapshot(request: ServiceRequest) -> DispatchSnapshot:
+    conditions = request.execution_conditions
+    equipment = request.equipment_requirements
+    return DispatchSnapshot(
+        id=request.id, revision=request.revision, validated_revision=request.validated_revision,
+        status=RequestStatus.DISPATCHING, service_type="towing", city=request.city,
+        location_address=request.location_address, destination_address=request.destination_address,
+        vehicle_category=request.vehicle_category, execution_conditions=DispatchConditions(
+            wheels_locked=conditions["wheels_locked"], access_restricted=conditions["access_restricted"],
+            details=conditions.get("details"),
+        ), equipment_requirements=tuple(equipment) if equipment is not None else None,
+        location_lat=request.location_lat, location_lon=request.location_lon,
+        destination_lat=request.destination_lat, destination_lon=request.destination_lon,
+    )
 
-    async def claim_dispatch(self, request_id: uuid.UUID) -> DispatchSnapshot:
-        """Commit dispatching and its history before returning the handoff snapshot."""
+
+class RequestDispatchService:
+    def __init__(self, sessions: async_sessionmaker[AsyncSession], app_settings: Settings = settings) -> None:
+        self._sessions = sessions
+        self._settings = app_settings
+
+    async def claim_dispatch(self, request_id: uuid.UUID, *, owner_token: uuid.UUID | None = None) -> DispatchSnapshot:
+        """Атомарно фиксирует операцию, переход в dispatching и историю заявки."""
         try:
             async with self._sessions.begin() as db:
-                request = await db.scalar(select(ServiceRequest).where(ServiceRequest.id == request_id).with_for_update())
+                request = await lock_request(db, request_id)
                 if request is None:
                     raise DispatchError(DispatchCode.NOT_FOUND)
                 check_dispatch_readiness(request)
-                conditions = request.execution_conditions
-                equipment = request.equipment_requirements
-                snapshot = DispatchSnapshot(
-                    id=request.id, revision=request.revision, validated_revision=request.validated_revision,
-                    status=RequestStatus.DISPATCHING, service_type="towing", city=request.city,
-                    location_address=request.location_address, destination_address=request.destination_address,
-                    vehicle_category=request.vehicle_category, execution_conditions=DispatchConditions(
-                        wheels_locked=conditions["wheels_locked"], access_restricted=conditions["access_restricted"],
-                        details=conditions.get("details"),
-                    ), equipment_requirements=tuple(equipment) if equipment is not None else None,
-                    location_lat=request.location_lat, location_lon=request.location_lon,
-                    destination_lat=request.destination_lat, destination_lon=request.destination_lon,
-                )
+                if await has_dispatch_records(db, request_id) or await db.scalar(select(
+                    exists().where(DispatchOperation.request_id == request_id),
+                )):
+                    raise DispatchError(DispatchCode.ALREADY_STARTED)
+                snapshot = build_dispatch_snapshot(request)
+                started_at, now = (await db.execute(select(func.transaction_timestamp(), func.clock_timestamp()))).one()
+                if (now - started_at).total_seconds() >= self._settings.dispatch_budget_seconds:
+                    raise DispatchError(DispatchCode.STORAGE_UNAVAILABLE)
+                operation = new_operation(request, owner_token or uuid.uuid4(), started_at, now, self._settings)
+                db.add(operation)
                 await record_status_transition(db, request, RequestStatus.DISPATCHING, "dispatch_started")
+                await db.flush()
+                log_transition(operation, "claim")
         except (SQLAlchemyError, OSError, PostgresError, InterfaceError):
             raise DispatchError(DispatchCode.STORAGE_UNAVAILABLE) from None
         return snapshot

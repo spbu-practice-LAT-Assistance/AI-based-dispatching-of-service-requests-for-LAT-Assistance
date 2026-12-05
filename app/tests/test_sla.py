@@ -1,11 +1,12 @@
-import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
 from unittest.mock import AsyncMock, patch
 
-with patch.dict(os.environ, {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True):
+from _isolated_settings import isolated_settings
+
+with isolated_settings():
     from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
     from services.sla import (
         close_control,

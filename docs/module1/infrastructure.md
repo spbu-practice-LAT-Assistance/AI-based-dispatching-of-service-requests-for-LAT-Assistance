@@ -2,6 +2,8 @@
 
 MS1.2 · [Подзадача #11](https://github.com/spbu-practice-LAT-Assistance/AI-based-dispatching-of-service-requests-for-LAT-Assistance/issues/11) · [Родительская задача #5](https://github.com/spbu-practice-LAT-Assistance/AI-based-dispatching-of-service-requests-for-LAT-Assistance/issues/5)
 
+> Здесь сохранены инфраструктурные инструкции этапа МС1. Для текущей учебной демонстрации следуйте [quickstart с Compose override](../quickstart.md). Прямой запуск базового Compose публикует порты без привязки к loopback. Демонстрационный override привязывает app, Prometheus и Grafana к loopback и убирает host-порты PostgreSQL и Redis. Используйте синтетические данные и держите интерфейсы в пределах локального стенда.
+
 ## Что запускается
 
 Общая архитектура проекта предусматривает одно приложение FastAPI и общую БД. Состав реализованных компонентов в этой ветке описан в [архитектуре модуля 1](architecture.md). До MS1.2 приложение вызывало `Base.metadata.create_all` при каждом старте. Теперь схему обновляет отдельная команда Alembic. Штатная команда контейнера перед запуском Uvicorn проверяет `alembic current --check-heads`. Это позволяет оператору выбрать нужную процедуру для новой или унаследованной БД. Для разработки с перезагрузкой кода доступна прежняя задача Pixi `dev`.
