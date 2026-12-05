@@ -11,7 +11,9 @@
 
 ## Контракт с модулем 2
 
-После фильтра по доступности и технической совместимости модуль 2 вызывает `routing.plan_for_dispatch(snapshot, truck)`. `snapshot` приходит из `RequestDispatchService.claim_dispatch`, а `truck` содержит текущую точку и оба профиля от источника данных исполнителя.
+После фильтра по доступности и технической совместимости МС2 передаёт МС3 снимок заявки и отобранные машины. МС3 получает время подачи и перевозки через МС4 и возвращает МС2 оценки. Для одной машины в МС4 доступен `routing.plan_for_dispatch(snapshot, truck)`. `snapshot` приходит из `RequestDispatchService.claim_dispatch`, а `truck` содержит текущую точку и оба профиля от источника данных исполнителя.
+
+[Как получить время доезда для модуля рейтинга](pickup-eta.md)
 
 ```python
 from services.routing import create_routing_service
@@ -32,6 +34,31 @@ async with create_routing_service(
 | `provider_error` | Обработать технический сбой по `reason`. Частичный результат подачи на сбое перевозки пригоден для диагностики. |
 
 Фабрика сервиса выбрасывает `RoutingError(provider_not_configured)`, если для Yandex не задан ключ. Расчёт возвращает `RoutePlan` в память. Владение назначением и его запись относятся к модулю 2. [Снимок диспетчеризации](../module1/module2-handoff.md#dispatchsnapshot)
+
+### Расчёт для списка кандидатов
+
+[Подробный контракт: поля снимка и кандидатов, результат и пример для МС3](batch-contract.md)
+
+МС3 запрашивает маршруты для всего списка одним вызовом. Каждый `RoutingCandidate` содержит `contractor_id` (UUID), `truck` (`TowTruck` с позицией и двумя профилями) и опциональный `truck_id` (строковый идентификатор машины). Если у подрядчика несколько машин, передавайте `truck_id` для каждой.
+
+```python
+from schemas.routing import RoutingCandidate
+
+# filtered_trucks содержит (contractor_id, truck_id, truck) после обязательного отбора.
+candidates = [
+    RoutingCandidate(contractor_id=contractor_id, truck_id=truck_id, truck=truck)
+    for contractor_id, truck_id, truck in filtered_trucks
+]
+candidates_with_routes = await routing.plan_for_candidates(
+    snapshot, candidates, loading_duration_seconds=300,
+)
+```
+
+Вызов выполняется внутри блока `async with create_routing_service(...)`, как в примере выше. Он возвращает ровно один `CandidateRoutePlan` на входную запись, сохраняя порядок. Каждый результат содержит те же идентификаторы и `plan` со статусом и деталями расчёта. При пустом списке результат тоже пустой.
+
+При `ok` МС3 берёт время подачи из `eta_to_pickup_seconds`, а время перевозки — из `plan.tow.duration_seconds`. Если маршрут не рассчитан, `eta_to_pickup_seconds` равно `None`, а причина доступна в `plan`.
+
+Внутри одного вызова одновременно рассчитываются маршруты максимум для трёх машин. Десять успешно рассчитанных кандидатов используют до двадцати запросов к Yandex. Бюджет на ключ и оставшееся время подбора учитывает вызывающий код.
 
 ## Демонстрация через API
 
