@@ -326,7 +326,13 @@ DISPATCH_ERROR_STATUS = {
     status_code=status.HTTP_200_OK,
     responses={
         404: {"description": "Заявка отсутствует"},
-        409: {"description": "Заявка не готова или диспетчеризация уже начата"},
+        409: {
+            "description": (
+                "Заявка не готова (request_not_ready) или диспетчеризация уже начата "
+                "(dispatch_already_started). Сохранённый результат доступен через "
+                "GET /api/v1/requests/{request_id}/assignment."
+            ),
+        },
         503: {"description": "Хранилище временно недоступно"},
     },
     summary="Запустить подбор и назначение исполнителя по готовой заявке",
@@ -335,7 +341,12 @@ async def assign_contractor_endpoint(
     request_id: uuid.UUID,
     service: AssignmentService = Depends(get_assignment_service),
 ) -> AssignmentResponse:
-    """Передаёт готовую заявку в Модуль 2, запускает ранжирование в МС3 и первый оффер."""
+    """Запускает подбор для готовой текущей ревизии и возвращает сохранённый результат.
+
+    Учебный профиль использует mock-ранжирование. Динамический адаптер МС3
+    пока не подключён к основному пути. Повторный запуск уже начатой
+    диспетчеризации возвращает 409 без создания нового назначения.
+    """
     try:
         assignment = await service.start_assignment(request_id)
     except DispatchError as exc:

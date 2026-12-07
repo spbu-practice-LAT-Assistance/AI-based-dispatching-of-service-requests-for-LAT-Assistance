@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, SecretStr
+from pydantic import Field, SecretStr, model_validator
 
 from nlp_config import NLPSettings
 
@@ -25,5 +25,21 @@ class Settings(NLPSettings):
     SELECTION_CANDIDATES_LIMIT: int = Field(default=10, ge=1, le=50)
     SELECTION_ATTEMPT_TIMEOUT_SECONDS: int = Field(default=60, ge=5, le=300)
     SELECTION_WINDOW_TIMEOUT_SECONDS: int = Field(default=240, ge=30, le=600)
+
+    DISPATCH_PREPARATION_SECONDS: int = Field(default=45, ge=3, le=120)
+    DISPATCH_FINALIZATION_RESERVE_SECONDS: int = Field(default=5, ge=1, le=20)
+    DISPATCH_LEASE_SECONDS: int = Field(default=12, ge=2, le=60)
+    DISPATCH_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
+    DISPATCH_RECOVERY_ENABLED: bool = True
+
+    @model_validator(mode="after")
+    def validate_dispatch_budget(self) -> "Settings":
+        if self.DISPATCH_LEASE_SECONDS + self.DISPATCH_FINALIZATION_RESERVE_SECONDS >= self.dispatch_budget_seconds:
+            raise ValueError("The initial lease must expire before the finalization reserve starts")
+        return self
+
+    @property
+    def dispatch_budget_seconds(self) -> int:
+        return min(self.DISPATCH_PREPARATION_SECONDS, self.SELECTION_WINDOW_TIMEOUT_SECONDS)
 
 settings = Settings()

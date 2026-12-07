@@ -102,6 +102,11 @@ class ContractorRating(Base):
     deadline_score: Mapped[float | None] = mapped_column(Float)
     outcome_score: Mapped[float | None] = mapped_column(Float)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
-    note: Mapped[str] = mapped_column(String(500), nullable=False, default="Недостаточно данных")
+    note: Mapped[str] = mapped_column(
+        String(500),
+        nullable=False,
+        default="Недостаточно данных",
+        server_default="Недостаточно данных",
+    )
 
     contractor: Mapped["Contractor"] = relationship(back_populates="rating")

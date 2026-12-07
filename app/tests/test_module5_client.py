@@ -1,12 +1,13 @@
-import os
 import uuid
 from datetime import datetime, timedelta, timezone
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock, patch
 
+from _isolated_settings import isolated_settings
+
 T0 = datetime(2026, 11, 29, 12, 0, 0, tzinfo=timezone.utc)
 
-with patch.dict(os.environ, {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True):
+with isolated_settings():
     from models.sla_case import SlaCaseState, SlaStage, SlaViolationReason
     from schemas.selection_contracts import (
         AssignmentConfirmedEvent,

@@ -6,11 +6,18 @@ from unittest import TestCase, skipUnless
 from unittest.mock import AsyncMock, patch
 
 import httpx
+from sqlalchemy import delete, select
 
 import test_request_parse as parse_fixtures
 import test_request_processing as fixtures
+from _isolated_settings import SYNTHETIC_DATABASE_URL
+from config import Settings
+from models.assignment import Assignment, AssignmentAttempt, AssignmentStatus, AttemptStatus, Recommendation
+from models.contractor import Contractor
 from nlp_config import NLPSettings
+from routers.assignments import get_assignment_service
 from schemas.routing import RoutePoint, RouteStatus, TowTruck, TruckProfile
+from services.assignment_service import AssignmentService
 from services.nlp import NLPTimeout
 from services.request_dispatch import (
     DispatchCode, DispatchError, DispatchSnapshot, RequestDispatchService, check_dispatch_readiness,
@@ -266,27 +273,92 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertGreater(plan.tow.distance_meters, plan.approach.distance_meters)
         self.assertEqual(await self.snapshot(request_id), before)
 
-    async def test_public_assign_keeps_ready_cards_unchanged_without_a_receiver(self):
-        request_id = await self.ready()
-        original = await self.snapshot(request_id)
-        with patch("services.mock_dispatch.select_contractor") as mock_pick:
-            response = await self.client.post(f"{API}/{request_id}/assign")
-        mock_pick.assert_not_called()
-        self.assertEqual(response.status_code, 409)
-        self.assertEqual(response.json(), {"detail": "request_not_ready"})
-        self.assertEqual(await self.snapshot(request_id), original)
-        await self.dispatch.claim_dispatch(request_id)
+    async def test_public_assign_starts_one_assignment_for_the_checked_revision(self):
+        contractor_id = f"CTR-{uuid.uuid4().hex}"
+        city = f"Учебноград {uuid.uuid4().hex}"
+        request_id = await self.create_card(**parse_fixtures.ready_fields(city=city))
+
+        async def cleanup():
+            async with self.sessions.begin() as db:
+                # The assignment FK cascades to its attempts.
+                await db.execute(delete(Assignment).where(Assignment.request_id == request_id))
+                await db.execute(delete(Recommendation).where(Recommendation.request_id == request_id))
+                await db.execute(delete(fixtures.RequestStatusHistory).where(
+                    fixtures.RequestStatusHistory.request_id == request_id,
+                ))
+                await db.execute(delete(fixtures.ServiceRequest).where(fixtures.ServiceRequest.id == request_id))
+                await db.execute(delete(Contractor).where(Contractor.id == contractor_id))
+
+        self.addAsyncCleanup(cleanup)
+        parsed = await self.parse(request_id)
+        self.assertEqual(parsed.status_code, 200, parsed.text)
+        self.assertEqual(parsed.json()["status"], "parsed")
+        original, history = await self.snapshot(request_id)
+        self.assertEqual((original["revision"], original["validated_revision"]), (1, 1))
+
+        async with self.sessions.begin() as db:
+            db.add(Contractor(
+                id=contractor_id, name="Учебный эвакуатор", service_types=["towing"],
+                service_area=[city], vehicle_types=["эвакуатор"], avg_response_minutes=10,
+            ))
+
+        service = AssignmentService(self.sessions, app_settings=Settings(
+            _env_file=None, DATABASE_URL=SYNTHETIC_DATABASE_URL, NLP_PROVIDER="mock",
+            SELECTION_RANKING_PROVIDER="mock", SELECTION_NOTIFICATION_PROVIDER="mock",
+        ))
+        self.enterContext(patch.dict(fixtures.app.dependency_overrides, {get_assignment_service: lambda: service}))
+
+        async def dispatch_rows():
+            async with self.sessions() as db:
+                assignments = (await db.execute(
+                    select(Assignment.__table__).where(Assignment.request_id == request_id)
+                )).mappings().all()
+                recommendations = (await db.execute(
+                    select(Recommendation.__table__).where(Recommendation.request_id == request_id)
+                )).mappings().all()
+                attempts = (await db.execute(select(AssignmentAttempt.__table__).where(
+                    AssignmentAttempt.assignment_id.in_(select(Assignment.id).where(Assignment.request_id == request_id)),
+                ))).mappings().all()
+                return assignments, recommendations, attempts
+
+        response = await self.client.post(f"{API}/{request_id}/assign")
+        self.assertEqual(response.status_code, 200, response.text)
+        body = response.json()
+        self.assertEqual(body["status"], AssignmentStatus.SEARCHING.value)
+        self.assertEqual((body["request_id"], body["request_revision"]), (str(request_id), 1))
+        self.assertEqual(len(body["attempts"]), 1)
+        self.assertEqual(body["attempts"][0]["status"], AttemptStatus.OFFERED.value)
+        self.assertEqual(body["attempts"][0]["contractor_id"], contractor_id)
+        self.assertEqual(body["attempts"][0]["assignment_id"], body["id"])
+        self.assertEqual(body["recommendation"]["rules_version"], "mock-ranking-v1")
+        self.assertEqual([c["contractor_id"] for c in body["recommendation"]["candidates"]], [contractor_id])
+
+        persisted = await dispatch_rows()
+        assignments, recommendations, attempts = persisted
+        self.assertEqual(tuple(map(len, persisted)), (1, 1, 1))
+        self.assertEqual(str(assignments[0]["id"]), body["id"])
+        self.assertEqual(assignments[0]["recommendation_id"], recommendations[0]["id"])
+        self.assertEqual((recommendations[0]["request_id"], recommendations[0]["request_revision"]), (request_id, 1))
+        self.assertEqual(attempts[0]["assignment_id"], assignments[0]["id"])
+        self.assertEqual(str(attempts[0]["id"]), body["attempts"][0]["id"])
+        dispatched = await self.snapshot(request_id)
+        self.assertEqual(dispatched, (
+            {**original, "status": Status.DISPATCHING},
+            history + [(len(history) + 1, Status.PARSED, Status.DISPATCHING, "dispatch_started", 1)],
+        ))
+
         repeated = await self.client.post(f"{API}/{request_id}/assign")
         self.assertEqual(repeated.status_code, 409)
         self.assertEqual(repeated.json(), {"detail": "dispatch_already_started"})
+        self.assertEqual(await dispatch_rows(), persisted)
+        self.assertEqual(await self.snapshot(request_id), dispatched)
         absent = uuid.uuid4()
         missing = await self.client.post(f"{API}/{absent}/assign")
-        self.assertEqual((missing.status_code, missing.json()), (404, {"detail": f"Заявка с id={absent} не найдена"}))
+        self.assertEqual((missing.status_code, missing.json()), (404, {"detail": "request_not_found"}))
         await self.assert_claim_denied(absent, DispatchCode.NOT_FOUND)
         openapi = (await self.client.get("/openapi.json")).json()
-        assignment = openapi["paths"][f"{API}/{{request_id}}/assign"]["post"]["responses"]
-        self.assertTrue({"404", "409"} <= assignment.keys())
-        self.assertNotIn("200", assignment)
+        responses = openapi["paths"][f"{API}/{{request_id}}/assign"]["post"]["responses"]
+        self.assertTrue({"200", "404", "409", "503"} <= responses.keys())
 
     async def test_clarification_patch_and_reparse_produce_a_new_eligible_revision(self):
         request_id = await self.create_card(raw_text="После ДТП нужен эвакуатор.")

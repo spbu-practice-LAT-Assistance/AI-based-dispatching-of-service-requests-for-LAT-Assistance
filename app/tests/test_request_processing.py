@@ -14,7 +14,7 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy import func, make_url, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
-from nlp_config import NLPSettings
+from _isolated_settings import isolated_settings
 
 
 DATABASE_URL = os.environ.get("LAT_PROCESSING_TEST_DATABASE_URL")
@@ -22,10 +22,7 @@ SYNTHETIC_RAW_TEXT = "Учебное обращение для проверки 
 SYNTHETIC_FAILURE_DETAIL = "synthetic-private-provider-detail"
 
 
-with (
-    patch.dict(NLPSettings.model_config, {"env_file": None}),
-    patch.dict("os.environ", {"DATABASE_URL": "postgresql+asyncpg://synthetic@localhost/synthetic"}, clear=True),
-):
+with isolated_settings():
     import database
     from main import app
     from models import RequestStatusHistory

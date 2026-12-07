@@ -23,6 +23,7 @@ from routers.requests import router as requests_router
 from routers.routing import router as routing_router
 from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
+from services.dispatch_recovery import DispatchRecovery
 
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
 
@@ -45,13 +46,18 @@ async def _assignment_timeout_watcher() -> None:
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await redis_client.connect_redis()
-    timeout_task = asyncio.create_task(_assignment_timeout_watcher())
+    tasks = [asyncio.create_task(_assignment_timeout_watcher())]
     try:
+        if settings.DISPATCH_RECOVERY_ENABLED:
+            recovery = DispatchRecovery(database.async_session, settings, AssignmentService(database.async_session))
+            tasks.append(asyncio.create_task(recovery.run()))
         yield
     finally:
-        timeout_task.cancel()
-        with suppress(asyncio.CancelledError):
-            await timeout_task
+        for task in tasks:
+            task.cancel()
+        for task in tasks:
+            with suppress(asyncio.CancelledError):
+                await task
         await redis_client.disconnect_redis()
         await engine.dispose()
 
