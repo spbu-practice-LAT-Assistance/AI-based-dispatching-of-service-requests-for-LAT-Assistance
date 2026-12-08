@@ -1,122 +1,1178 @@
 [
   {
     "id": "7f13b290-7c22-48e3-a1df-992288334455",
-    "company_name": "ЛАТ Партнёр Север",
-    "contact_phone": "+78123001010",
-    "service_types": ["towing", "accident", "lockout"],
-    "service_area": ["Санкт-Петербург (Север)", "Выборгский р-н", "Приморский р-н", "КАД Север"],
+    "company_name": "ЛАТ Север-Авто (Парнас)",
+    "contact_phone": "+7 (812) 901-11-01",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "удлинённая платформа 6.8м (ЛКТ Будка 8 паллет)",
+      "гидравлическая лебёдка",
+      "подкатные тележки"
+    ],
     "rating": 4.92,
-    "avg_response_minutes": 25,
+    "avg_response_minutes": 6,
     "active_requests_count": 1,
     "max_concurrent_requests": 5,
-    "location_lat": 60.0381,
-    "location_lon": 30.3155,
-    "vehicle_types": ["эвакуатор со сдвижной платформой", "манипулятор", "техпомощь"],
-    "is_available": true
+    "is_available": true,
+    "location_lat": 60.0365,
+    "location_lon": 30.3292,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 7100,
+        "price_per_minute": 95,
+        "currency": "RUB"
+      }
+    }
   },
   {
-    "id": "c3e9821a-1123-4567-89ab-cdef01234567",
-    "company_name": "ЭвакуСервис Москва Центр",
-    "contact_phone": "+74959110022",
-    "service_types": ["towing", "accident"],
-    "service_area": ["Москва (ЦАО)", "Москва (САО)", "ТТК"],
-    "rating": 4.85,
-    "avg_response_minutes": 30,
-    "active_requests_count": 3,
-    "max_concurrent_requests": 8,
-    "location_lat": 55.7725,
-    "location_lon": 37.6012,
-    "vehicle_types": ["эвакуатор ломаная платформа", "эвакуатор частичной погрузки"],
-    "is_available": true
+    "id": "c1a40210-1b22-4d11-8e01-100000000002",
+    "company_name": "Эвакуатор Проспект Энгельса 24",
+    "contact_phone": "+7 (812) 901-11-02",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ L2H2)",
+      "гидравлическая лебёдка",
+      "подкатные тележки"
+    ],
+    "rating": 4.76,
+    "avg_response_minutes": 7,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 60.0629,
+    "location_lon": 30.3442,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4400,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
   },
   {
-    "id": "a90184b2-2234-4bc8-90de-f0123456789a",
-    "company_name": "АвтоПомощь 24 МКАД",
-    "contact_phone": "+74957778899",
-    "service_types": ["flat_tire", "battery", "fuel", "lockout"],
-    "service_area": ["Москва (ЮЗАО)", "Москва (ЮАО)", "МКАД Юг"],
-    "rating": 4.78,
-    "avg_response_minutes": 20,
-    "active_requests_count": 2,
+    "id": "c1a40210-1b22-4d11-8e01-100000000003",
+    "company_name": "Парголово ГрузЭвак",
+    "contact_phone": "+7 (812) 901-11-03",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "низкорамная платформа 7.5м (ЛКТ Будка 8-10 паллет, высота до 3.5м)",
+      "частичная погрузка (база свыше 3.5м)",
+      "усиленная лебёдка"
+    ],
+    "rating": 4.71,
+    "avg_response_minutes": 9,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 60.0837,
+    "location_lon": 30.3254,
+    "service_prices": {
+      "towing": {
+        "base_price": 3300,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000004",
+    "company_name": "Северный Манипулятор СПб",
+    "contact_phone": "+7 (812) 901-11-04",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "манипулятор (КМУ) до 5т",
+      "сдвижная платформа (ЛКТ ЦМФ)",
+      "подкатные тележки"
+    ],
+    "rating": 4.59,
+    "avg_response_minutes": 10,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 60.068,
+    "location_lon": 30.2905,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4300,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000005",
+    "company_name": "Девяткино-Мурино Автопомощь",
+    "contact_phone": "+7 (812) 901-11-05",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС (категория B/C)"
+    ],
+    "rating": 4.48,
+    "avg_response_minutes": 11,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 60.0528,
+    "location_lon": 30.4415,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000006",
+    "company_name": "ФлотПерегон Север",
+    "contact_phone": "+7 (812) 901-11-06",
+    "service_types": [
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "экипаж перегона ТС (Ford Transit, Gazel Next, Sollers Atlant)",
+      "корпоративный перегон между СТО и складами"
+    ],
+    "rating": 4.83,
+    "avg_response_minutes": 8,
+    "active_requests_count": 0,
     "max_concurrent_requests": 6,
-    "location_lat": 55.6121,
-    "location_lon": 37.5401,
-    "vehicle_types": ["мобильная мастерская", "техпомощь (Lada Largus)"],
-    "is_available": true
+    "is_available": true,
+    "location_lat": 60.0681,
+    "location_lon": 30.3414,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "b81293c3-3345-4cd9-01ef-0123456789ab",
-    "company_name": "Дорожный Ангел СПб Юг",
-    "contact_phone": "+78129223344",
-    "service_types": ["towing", "flat_tire", "battery"],
-    "service_area": ["Санкт-Петербург (Юг)", "Московский р-н", "Фрунзенский р-н", "КАД Юг"],
+    "company_name": "Нева-Эвакуация Обухово",
+    "contact_phone": "+7 (812) 901-11-07",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "удлинённая платформа 7м (ЛКТ Будка 8-10 паллет)",
+      "гидравлическая лебёдка",
+      "подкатные тележки"
+    ],
     "rating": 4.65,
-    "avg_response_minutes": 28,
+    "avg_response_minutes": 8,
     "active_requests_count": 0,
     "max_concurrent_requests": 4,
-    "location_lat": 59.8512,
-    "location_lon": 30.3245,
-    "vehicle_types": ["эвакуатор ГАЗон Next", "автомобиль выездной техпомощи"],
-    "is_available": true
+    "is_available": true,
+    "location_lat": 59.8481,
+    "location_lon": 30.4661,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
   },
   {
-    "id": "d723a4d4-4456-4de0-12fa-123456789abc",
-    "company_name": "СпасАвто Казань",
-    "contact_phone": "+78432556677",
-    "service_types": ["towing", "accident", "battery", "fuel"],
-    "service_area": ["Казань", "Зеленодольск", "трасса М-7"],
-    "rating": 4.90,
-    "avg_response_minutes": 22,
+    "id": "c1a40210-1b22-4d11-8e01-100000000008",
+    "company_name": "Мурзинка КоммерцЭвак",
+    "contact_phone": "+7 (812) 901-11-08",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "низкорамная платформа 7.5м (ЛКТ Будка 10 паллет, высота до 3.5м)",
+      "сдвижная платформа до 5т (ЛКТ ЦМФ)",
+      "подкатные тележки"
+    ],
+    "rating": 4.85,
+    "avg_response_minutes": 5,
     "active_requests_count": 1,
     "max_concurrent_requests": 5,
-    "location_lat": 55.7981,
-    "location_lon": 49.1065,
-    "vehicle_types": ["эвакуатор с гидроманипулятором", "эвакуатор сдвижной"],
-    "is_available": true
+    "is_available": true,
+    "location_lat": 59.8398,
+    "location_lon": 30.4912,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4400,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
   },
   {
-    "id": "e634b5e5-5567-4ef1-230b-23456789abcd",
-    "company_name": "СибирьТехСпас Новосибирск",
-    "contact_phone": "+73832114455",
-    "service_types": ["towing", "accident", "lockout", "battery"],
-    "service_area": ["Новосибирск", "Бердск", "Обь"],
-    "rating": 4.72,
-    "avg_response_minutes": 35,
+    "id": "c1a40210-1b22-4d11-8e01-100000000009",
+    "company_name": "Троицкий Эвакуатор СПб",
+    "contact_phone": "+7 (812) 901-11-09",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (Ford Transit / Gazel Next ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.74,
+    "avg_response_minutes": 6,
     "active_requests_count": 2,
-    "max_concurrent_requests": 6,
-    "location_lat": 55.0302,
-    "location_lon": 82.9211,
-    "vehicle_types": ["эвакуатор повышенной проходимости (полный привод)", "техпомощь"],
-    "is_available": true
+    "max_concurrent_requests": 5,
+    "is_available": true,
+    "location_lat": 59.8562,
+    "location_lon": 30.453,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4800,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
   },
   {
-    "id": "f545c6f6-6678-4f02-341c-3456789abcde",
-    "company_name": "УралЭвакуатор Екатеринбург",
-    "contact_phone": "+73433889900",
-    "service_types": ["towing", "accident", "fuel"],
-    "service_area": ["Екатеринбург", "Верхняя Пышма", "ЕКАД"],
-    "rating": 4.81,
-    "avg_response_minutes": 27,
-    "active_requests_count": 4,
-    "max_concurrent_requests": 7,
-    "location_lat": 56.8415,
-    "location_lon": 60.6094,
-    "vehicle_types": ["тяжелый грузовой эвакуатор", "эвакуатор легковой"],
-    "is_available": true
-  },
-  {
-    "id": "0456d707-7789-4013-452d-456789abcdef",
-    "company_name": "ТверьАвтоХелп М-11",
-    "contact_phone": "+74822607080",
-    "service_types": ["fuel", "battery", "flat_tire", "towing"],
-    "service_area": ["Тверь", "трасса М-11 120-200 км", "трасса М-10"],
-    "rating": 4.60,
-    "avg_response_minutes": 32,
+    "id": "c1a40210-1b22-4d11-8e01-100000000010",
+    "company_name": "Рыбацкое СпецТранс",
+    "contact_phone": "+7 (812) 901-11-10",
+    "service_types": [
+      "towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "грузовой эвакуатор частичной погрузки (ЛКТ Будка 8-10 паллет)",
+      "манипулятор (КМУ) до 6т",
+      "усиленная лебёдка"
+    ],
+    "rating": 4.62,
+    "avg_response_minutes": 9,
     "active_requests_count": 0,
     "max_concurrent_requests": 3,
-    "location_lat": 56.8596,
-    "location_lon": 35.9119,
-    "vehicle_types": ["универсальная дорожная техпомощь", "эвакуатор"],
-    "is_available": true
+    "is_available": true,
+    "location_lat": 59.8315,
+    "location_lon": 30.5015,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6400,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000011",
+    "company_name": "Александровское Автоэвакуатор",
+    "contact_phone": "+7 (812) 901-11-11",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "низкий заезд / ограниченный доступ",
+      "подкатные тележки"
+    ],
+    "rating": 4.45,
+    "avg_response_minutes": 10,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.8654,
+    "location_lon": 30.4495,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000012",
+    "company_name": "Обухово Перегон-Сервис",
+    "contact_phone": "+7 (812) 901-11-12",
+    "service_types": [
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "экипаж перегона ТС (ЛКТ ЦМФ и Будка, категория B/C)",
+      "доставка ТС на СТО и дилерские центры"
+    ],
+    "rating": 4.75,
+    "avg_response_minutes": 7,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 6,
+    "is_available": true,
+    "location_lat": 59.8476,
+    "location_lon": 30.4658,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000013",
+    "company_name": "Мурманка-Эвакуатор 24",
+    "contact_phone": "+7 (812) 901-11-13",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "удлинённая платформа 7м (ЛКТ Будка 8 паллет)",
+      "гидравлическая лебёдка"
+    ],
+    "rating": 4.81,
+    "avg_response_minutes": 7,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.8891,
+    "location_lon": 30.5072,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4900,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 90,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000014",
+    "company_name": "Невский Правый Берег Эвак",
+    "contact_phone": "+7 (812) 901-11-14",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "манипулятор (КМУ) до 4.5т",
+      "подкатные тележки"
+    ],
+    "rating": 4.52,
+    "avg_response_minutes": 9,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.9078,
+    "location_lon": 30.4835,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000015",
+    "company_name": "Янино-Ржевка КоммерцЭвак",
+    "contact_phone": "+7 (812) 901-11-15",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (ЛКТ ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.38,
+    "avg_response_minutes": 12,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.9456,
+    "location_lon": 30.5654,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2100,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000016",
+    "company_name": "Красногвардейский АвтоСпас",
+    "contact_phone": "+7 (812) 901-11-16",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 3.5т",
+      "подкатные тележки",
+      "компактный эвакуатор (ограниченный доступ / паркинг)"
+    ],
+    "rating": 4.56,
+    "avg_response_minutes": 8,
+    "active_requests_count": 3,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.9562,
+    "location_lon": 30.4612,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000017",
+    "company_name": "Пулково-Шушары ЛКТ-Эвакуация",
+    "contact_phone": "+7 (812) 901-11-17",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "низкорамная платформа 7.5м (ЛКТ Будка 8-10 паллет)",
+      "сдвижная платформа до 5т (ЛКТ ЦМФ)",
+      "усиленная лебёдка",
+      "подкатные тележки"
+    ],
+    "rating": 4.88,
+    "avg_response_minutes": 6,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 5,
+    "is_available": true,
+    "location_lat": 59.8105,
+    "location_lon": 30.318,
+    "service_prices": {
+      "towing": {
+        "base_price": 4000,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5100,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 7100,
+        "price_per_minute": 100,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000018",
+    "company_name": "Московский Юг-Эвак",
+    "contact_phone": "+7 (812) 901-11-18",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (Ford Transit / Sollers Atlant ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.69,
+    "avg_response_minutes": 8,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.8442,
+    "location_lon": 30.3215,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5100,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000019",
+    "company_name": "Шушары Грузовой Ассистанс",
+    "contact_phone": "+7 (812) 901-11-19",
+    "service_types": [
+      "towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "грузовой эвакуатор частичной погрузки (ЛКТ Будка 10 паллет, высота до 3.5м)",
+      "удлинённая платформа 7.2м",
+      "усиленная лебёдка"
+    ],
+    "rating": 4.58,
+    "avg_response_minutes": 10,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.809,
+    "location_lon": 30.382,
+    "service_prices": {
+      "towing": {
+        "base_price": 3300,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6400,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000020",
+    "company_name": "Колпино-Металлострой Эвакуатор",
+    "contact_phone": "+7 (812) 901-11-20",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (ЛКТ ЦМФ)",
+      "манипулятор (КМУ) до 5т",
+      "гидравлическая лебёдка"
+    ],
+    "rating": 4.32,
+    "avg_response_minutes": 13,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.754,
+    "location_lon": 30.591,
+    "service_prices": {
+      "towing": {
+        "base_price": 3200,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000021",
+    "company_name": "Юго-Запад Эвакуация Профи",
+    "contact_phone": "+7 (812) 901-11-21",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "удлинённая платформа 6.8м (ЛКТ Будка 8 паллет)",
+      "подкатные тележки",
+      "гидравлическая лебёдка"
+    ],
+    "rating": 4.79,
+    "avg_response_minutes": 7,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.8638,
+    "location_lon": 30.2348,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6600,
+        "price_per_minute": 90,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000022",
+    "company_name": "Трамвайный АвтоЭвак",
+    "contact_phone": "+7 (812) 901-11-22",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "манипулятор (КМУ) до 4.5т",
+      "подкатные тележки"
+    ],
+    "rating": 4.6,
+    "avg_response_minutes": 9,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 59.858,
+    "location_lon": 30.283,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000023",
+    "company_name": "Красносельский Эвакуатор 24",
+    "contact_phone": "+7 (812) 901-11-23",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (ЛКТ ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.41,
+    "avg_response_minutes": 11,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.8084,
+    "location_lon": 30.1645,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000024",
+    "company_name": "Петергоф-Стрельна Автопомощь",
+    "contact_phone": "+7 (812) 901-11-24",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "гидравлическая лебёдка"
+    ],
+    "rating": 4.2,
+    "avg_response_minutes": 14,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": false,
+    "location_lat": 59.849,
+    "location_lon": 30.092,
+    "service_prices": {
+      "towing": {
+        "base_price": 3100,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000025",
+    "company_name": "Руставели ЛКТ-Сервис",
+    "contact_phone": "+7 (812) 901-11-25",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "удлинённая платформа 7м (ЛКТ Будка 8 паллет)",
+      "подкатные тележки"
+    ],
+    "rating": 4.72,
+    "avg_response_minutes": 7,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 60.034,
+    "location_lon": 30.4328,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4900,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000026",
+    "company_name": "Гражданский Эвакуатор",
+    "contact_phone": "+7 (812) 901-11-26",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "гидравлическая лебёдка",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.54,
+    "avg_response_minutes": 9,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 3,
+    "is_available": true,
+    "location_lat": 60.0085,
+    "location_lon": 30.402,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2400,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000027",
+    "company_name": "Приморский Эвакуатор-Экспресс",
+    "contact_phone": "+7 (812) 901-11-27",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "lcv_box_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 5т (ЛКТ ЦМФ, база > 3.5м)",
+      "низкорамная платформа 7м (ЛКТ Будка 8 паллет)",
+      "манипулятор (КМУ) до 5т",
+      "подкатные тележки"
+    ],
+    "rating": 4.8,
+    "avg_response_minutes": 7,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 4,
+    "is_available": true,
+    "location_lat": 59.9972,
+    "location_lon": 30.249,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000028",
+    "company_name": "Лахта-Комендантский АвтоСпас",
+    "contact_phone": "+7 (812) 901-11-28",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4т (ЛКТ ЦМФ)",
+      "компактный эвакуатор (ограниченный доступ / паркинг)",
+      "подкатные тележки"
+    ],
+    "rating": 4.46,
+    "avg_response_minutes": 10,
+    "active_requests_count": 2,
+    "max_concurrent_requests": 2,
+    "is_available": true,
+    "location_lat": 60.0145,
+    "location_lon": 30.221,
+    "service_prices": {
+      "towing": {
+        "base_price": 3500,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4800,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000029",
+    "company_name": "Центр-Обводный Эвакуация 24",
+    "contact_phone": "+7 (812) 901-11-29",
+    "service_types": [
+      "towing",
+      "lcv_cmf_towing",
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург"
+    ],
+    "vehicle_types": [
+      "сдвижная платформа до 4.5т (ЛКТ ЦМФ)",
+      "манипулятор (КМУ) до 4.5т",
+      "компактный эвакуатор (ограниченный доступ / дворы-колодцы)",
+      "подкатные тележки",
+      "экипаж перегона ТС"
+    ],
+    "rating": 4.77,
+    "avg_response_minutes": 8,
+    "active_requests_count": 1,
+    "max_concurrent_requests": 5,
+    "is_available": true,
+    "location_lat": 59.9018,
+    "location_lon": 30.2912,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2300,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
+  },
+  {
+    "id": "c1a40210-1b22-4d11-8e01-100000000030",
+    "company_name": "Балтика-Перегон СПб",
+    "contact_phone": "+7 (812) 901-11-30",
+    "service_types": [
+      "vehicle_relocation"
+    ],
+    "service_area": [
+      "Санкт-Петербург",
+      "Ленинградская область"
+    ],
+    "vehicle_types": [
+      "экипаж перегона ТС (коммерческий транспорт, категория B/C)",
+      "перегон между терминалами и СТО"
+    ],
+    "rating": 4.69,
+    "avg_response_minutes": 9,
+    "active_requests_count": 0,
+    "max_concurrent_requests": 5,
+    "is_available": true,
+    "location_lat": 59.8825,
+    "location_lon": 30.3924,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   }
 ]

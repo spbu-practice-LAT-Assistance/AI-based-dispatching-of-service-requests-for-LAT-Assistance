@@ -35,6 +35,8 @@ class RankingCandidateInput(BaseModel):
     location_lat: float | None = None
     location_lon: float | None = None
     straight_line_distance_km: float | None = Field(default=None, ge=0)
+    base_price: float | None = Field(default=None, ge=0)
+    price_per_minute: float | None = Field(default=None, ge=0)
 
 
 class RankingRequest(BaseModel):
@@ -66,6 +68,9 @@ class RankedCandidate(BaseModel):
     eta_to_pickup_seconds: float | None = Field(default=None, ge=0)
     distance_km: float | None = Field(default=None, ge=0)
     truck_id: str | None = None
+    base_price: float | None = Field(default=None, ge=0)
+    price_per_minute: float | None = Field(default=None, ge=0)
+    estimated_price: float | None = Field(default=None, ge=0)
     explanation: dict[str, Any] = Field(default_factory=dict)
 
 
@@ -94,6 +99,7 @@ class OfferNotification(BaseModel):
     destination_address: str
     vehicle_category: str
     eta_to_pickup_seconds: float | None = None
+    estimated_price: float | None = Field(default=None, ge=0)
     expires_at: datetime
 
 
@@ -112,6 +118,7 @@ class AssignmentConfirmedEvent(BaseModel):
     request_id: uuid.UUID
     contractor_id: str
     estimated_arrival_minutes: int | None = None
+    estimated_price: float | None = Field(default=None, ge=0)
     assigned_at: datetime
 
 

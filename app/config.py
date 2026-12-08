@@ -20,8 +20,8 @@ class Settings(NLPSettings):
     # и передаёт дедлайны модулю 5 через SlaServiceProtocol.
 
     # Настройки модуля 2 (подбор и назначение)
-    SELECTION_RANKING_PROVIDER: Literal["mock", "module3"] = "mock"
-    SELECTION_NOTIFICATION_PROVIDER: Literal["mock", "module5"] = "mock"
+    SELECTION_RANKING_PROVIDER: Literal["module3"] = "module3"
+    SELECTION_NOTIFICATION_PROVIDER: Literal["module5"] = "module5"
     SELECTION_CANDIDATES_LIMIT: int = Field(default=10, ge=1, le=50)
     SELECTION_ATTEMPT_TIMEOUT_SECONDS: int = Field(default=60, ge=5, le=300)
     SELECTION_WINDOW_TIMEOUT_SECONDS: int = Field(default=240, ge=30, le=600)
@@ -41,5 +41,6 @@ class Settings(NLPSettings):
     @property
     def dispatch_budget_seconds(self) -> int:
         return min(self.DISPATCH_PREPARATION_SECONDS, self.SELECTION_WINDOW_TIMEOUT_SECONDS)
+
 
 settings = Settings()

@@ -50,6 +50,20 @@ def _contractor_rating_score(contractor: Contractor) -> float | None:
     return contractor.rating.score
 
 
+def _contractor_service_price(
+    contractor: Contractor,
+    service_type: str | None,
+) -> tuple[float | None, float | None]:
+    if not service_type:
+        return None, None
+    target = _normalize_text(service_type)
+    prices = getattr(contractor, "service_prices", None) or []
+    for price in prices:
+        if _normalize_text(price.service_type) == target:
+            return float(price.base_price), float(price.price_per_minute)
+    return None, None
+
+
 def haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     """Расстояние по прямой (формула гаверсинуса) в километрах."""
     phi1 = math.radians(lat1)
@@ -102,7 +116,9 @@ def _matches_equipment(
 def _to_ranking_input(
     contractor: Contractor,
     distance_km: float | None,
+    service_type: str | None = None,
 ) -> RankingCandidateInput:
+    base_price, price_per_minute = _contractor_service_price(contractor, service_type)
     return RankingCandidateInput(
         contractor_id=contractor.id,
         company_name=contractor.name,
@@ -116,6 +132,8 @@ def _to_ranking_input(
         location_lat=contractor.latitude,
         location_lon=contractor.longitude,
         straight_line_distance_km=distance_km,
+        base_price=base_price,
+        price_per_minute=price_per_minute,
     )
 
 
@@ -132,7 +150,10 @@ async def select_candidates(
 
     stmt = (
         select(Contractor)
-        .options(selectinload(Contractor.rating))
+        .options(
+            selectinload(Contractor.rating),
+            selectinload(Contractor.service_prices),
+        )
         .where(
             Contractor.is_active.is_(True),
             Contractor.is_available.is_(True),
@@ -201,7 +222,10 @@ async def select_candidates(
         )
 
     top_items = eligible[:effective_limit]
-    candidates = [_to_ranking_input(contractor, dist) for contractor, dist in top_items]
+    candidates = [
+        _to_ranking_input(contractor, dist, snapshot.service_type)
+        for contractor, dist in top_items
+    ]
     contractors_by_id = {contractor.id: contractor for contractor, _ in top_items}
 
     return CandidateSelectionResult(

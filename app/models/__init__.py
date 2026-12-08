@@ -5,7 +5,12 @@ from models.assignment import (
     AttemptStatus,
     Recommendation,
 )
-from models.contractor import Contractor, ContractorOrder, ContractorRating
+from models.contractor import (
+    Contractor,
+    ContractorOrder,
+    ContractorRating,
+    ContractorServicePrice,
+)
 from models.customer import Customer
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus
 from models.request import ServiceRequest
@@ -25,6 +30,7 @@ __all__ = [
     "Contractor",
     "ContractorOrder",
     "ContractorRating",
+    "ContractorServicePrice",
     "Customer",
     "DispatchOperation",
     "DispatchOperationStatus",
