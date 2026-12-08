@@ -10,7 +10,7 @@ from schemas.routing import RoutePoint, RouteStatus, TowTruck, TruckProfile
 from schemas.selection_contracts import RankedCandidate, RankingRequest, RankingResponse
 from services.contractor_rating import ContractorRatingService
 from services.request_dispatch import DispatchConditions, DispatchSnapshot
-from services.routing import RoutingError, create_routing_service
+from services.routing import RoutingError, create_configured_routing_service
 from services.selection_contracts import RankingServiceError
 
 
@@ -65,11 +65,7 @@ class Module3RankingClient:
             if not candidates:
                 return RankingResponse(rules_version=service.policy.rules_version)
             try:
-                async with create_routing_service(
-                    self.settings.ROUTING_PROVIDER,
-                    self.settings.YANDEX_ROUTER_API_KEY,
-                    timeout_seconds=self.settings.YANDEX_ROUTER_TIMEOUT_SECONDS,
-                ) as routing:
+                async with create_configured_routing_service(self.settings) as routing:
                     service.routing = routing
                     result = await service.rank(snapshot, candidates)
             except RoutingError as exc:

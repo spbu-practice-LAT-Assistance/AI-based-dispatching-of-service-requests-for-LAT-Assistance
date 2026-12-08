@@ -3,6 +3,7 @@ from typing import Literal
 from pydantic import Field, SecretStr, model_validator
 
 from nlp_config import NLPSettings
+from schemas.routing import RoutingProvider
 
 
 class Settings(NLPSettings):
@@ -12,10 +13,12 @@ class Settings(NLPSettings):
     DEBUG: bool = False
     DATABASE_URL: str
     REDIS_URL: str = "redis://redis:6379/0"
-    ROUTING_PROVIDER: Literal["mock", "yandex"] = "mock"
+    ROUTING_PROVIDER: RoutingProvider = "mock"
     ROUTING_DEMO_ENABLED: bool = False
     YANDEX_ROUTER_API_KEY: SecretStr | None = Field(default=None, exclude=True, repr=False)
     YANDEX_ROUTER_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
+    OPENROUTESERVICE_API_KEY: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    OPENROUTESERVICE_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
     # Пороги SLA (окно подбора, тайм-аут попытки) владеет модуль 2
     # и передаёт дедлайны модулю 5 через SlaServiceProtocol.
 

@@ -8,7 +8,7 @@ import httpx
 from pydantic import SecretStr, ValidationError
 
 from schemas.routing import RoutePoint, RouteStatus, RoutingFailure, RoutingRequest
-from services.routing import RoutingService, YandexRouter, create_routing_service
+from services.routing import OpenRouteServiceRouter, RoutingService, YandexRouter, create_routing_service
 from test_request_processing import app
 
 
@@ -27,6 +27,13 @@ def provider_response(*, status="OK", mode="truck"):
                 {"mode": mode, "length": 159.5, "duration": 15},
             ] if status == "OK" else [],
         }]},
+    })
+
+
+def openrouteservice_response(*, distance=201.5, duration=20, profile="driving-hgv"):
+    return httpx.Response(200, json={
+        "routes": [{"summary": {"distance": distance, "duration": duration}}],
+        "metadata": {"query": {"profile": profile}},
     })
 
 
@@ -143,6 +150,81 @@ class RoutingServiceTest(IsolatedAsyncioTestCase):
         self.assertGreater(first.tow.duration_seconds, 0)
 
 
+class OpenRouteServiceTest(IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.input = RoutingRequest.model_validate(DEMO)
+
+    def service(self, handler):
+        return RoutingService(OpenRouteServiceRouter(
+            SecretStr("ors-test-key"), httpx.MockTransport(handler), timeout_seconds=1,
+        ))
+
+    async def test_empty_and_loaded_truck_requests(self):
+        requests = []
+
+        def send(request):
+            self.assertEqual(request.method, "POST")
+            self.assertEqual(str(request.url), "https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/json")
+            self.assertEqual(request.headers["Authorization"], "ors-test-key")
+            requests.append(json.loads(request.content))
+            return openrouteservice_response(distance=201.5 * len(requests), duration=20 * len(requests))
+
+        loaded_with_axle = {**DEMO["truck"]["loaded_profile"], "axle_weight_t": 2.5}
+        data = RoutingRequest.model_validate({**DEMO, "truck": {**DEMO["truck"], "loaded_profile": loaded_with_axle}})
+        plan = await self.service(send).plan(data)
+        self.assertEqual((plan.status, plan.provider), (RouteStatus.OK, "openrouteservice"))
+        approach, tow = requests
+        self.assertEqual(approach["coordinates"], [[30.4023, 59.9732], [30.4165, 59.9635]])
+        self.assertEqual(tow["coordinates"], [[30.4165, 59.9635], [30.4338, 59.9472]])
+        for request, restrictions in (
+            (approach, {"height": 2.6, "width": 2.2, "length": 6.5, "weight": 3.2}),
+            (tow, {"height": 3.2, "width": 2.2, "length": 6.5, "weight": 4.7, "axleload": 2.5}),
+        ):
+            self.assertEqual(request["units"], "m")
+            self.assertEqual(request["options"], {
+                "vehicle_type": "hgv", "profile_params": {"restrictions": restrictions},
+            })
+        self.assertEqual((plan.approach.distance_meters, plan.approach.duration_seconds), (201.5, 20))
+        self.assertEqual((plan.tow.distance_meters, plan.tow.duration_seconds), (403, 40))
+        self.assertIsNone(plan.tow.traffic_type)
+
+    async def test_no_truck_route_keeps_successful_approach(self):
+        for code in (2009, 2010):
+            with self.subTest(code=code):
+                responses = iter((openrouteservice_response(), httpx.Response(404, json={"error": {"code": code}})))
+                plan = await self.service(lambda request: next(responses)).plan(self.input)
+                self.assertEqual((plan.status, plan.failed_leg, plan.reason), (
+                    RouteStatus.NO_ROUTE, "tow", RoutingFailure.NO_ROUTE,
+                ))
+                self.assertIsNotNone(plan.approach)
+                self.assertIsNone(plan.tow)
+
+    async def test_provider_errors_are_distinct_and_hide_response(self):
+        for code, reason in (
+            (403, RoutingFailure.AUTHENTICATION), (429, RoutingFailure.RATE_LIMIT),
+            (404, RoutingFailure.REQUEST_REJECTED), (503, RoutingFailure.UNAVAILABLE),
+        ):
+            with self.subTest(code=code):
+                service = self.service(lambda request: httpx.Response(code, text=request.headers["Authorization"]))
+                plan = await service.plan(self.input)
+                self.assertEqual((plan.status, plan.failed_leg, plan.reason), (RouteStatus.PROVIDER_ERROR, "approach", reason))
+                self.assertNotIn("ors-test-key", plan.model_dump_json())
+
+    async def test_timeout(self):
+        def send(request):
+            raise httpx.ReadTimeout(request.headers["Authorization"], request=request)
+
+        plan = await self.service(send).plan(self.input)
+        self.assertEqual((plan.status, plan.reason), (RouteStatus.PROVIDER_ERROR, RoutingFailure.TIMEOUT))
+        self.assertNotIn("ors-test-key", plan.model_dump_json())
+
+    async def test_malformed_summary_and_car_profile_are_rejected(self):
+        for response in (openrouteservice_response(distance=-1), openrouteservice_response(profile="driving-car")):
+            with self.subTest(response=response):
+                plan = await self.service(lambda request: response).plan(self.input)
+                self.assertEqual((plan.status, plan.reason), (RouteStatus.PROVIDER_ERROR, RoutingFailure.INVALID_RESPONSE))
+
+
 class RoutingEndpointTest(IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         self.client = await self.enterAsyncContext(httpx.AsyncClient(
@@ -170,12 +252,30 @@ class RoutingEndpointTest(IsolatedAsyncioTestCase):
         self.assertEqual(missing.json()["missing_fields"], ["destination"])
         self.assertEqual(invalid.status_code, 422)
 
-    async def test_yandex_without_key_fails_without_using_mock(self):
+    async def test_live_provider_without_key_returns_configuration_error(self):
+        for provider, setting in (("yandex", "YANDEX_ROUTER_API_KEY"), ("openrouteservice", "OPENROUTESERVICE_API_KEY")):
+            with (
+                self.subTest(provider=provider),
+                patch("routers.routing.settings.ROUTING_DEMO_ENABLED", True),
+                patch("routers.routing.settings.ROUTING_PROVIDER", provider),
+                patch(f"routers.routing.settings.{setting}", None),
+            ):
+                response = await self.client.post(ROUTING_URL, json=DEMO)
+                self.assertEqual(response.status_code, 503)
+                self.assertEqual(response.json(), {"detail": "provider_not_configured"})
+
+    async def test_openrouteservice_uses_its_own_settings(self):
+        def send(request):
+            self.assertEqual(request.headers["Authorization"], "ors-test-key")
+            return openrouteservice_response()
+
         with (
             patch("routers.routing.settings.ROUTING_DEMO_ENABLED", True),
-            patch("routers.routing.settings.ROUTING_PROVIDER", "yandex"),
-            patch("routers.routing.settings.YANDEX_ROUTER_API_KEY", None),
+            patch("routers.routing.settings.ROUTING_PROVIDER", "openrouteservice"),
+            patch("routers.routing.settings.OPENROUTESERVICE_API_KEY", SecretStr("ors-test-key")),
+            patch("routers.routing.settings.YANDEX_ROUTER_API_KEY", SecretStr("other-key")),
+            patch("services.routing.httpx.AsyncHTTPTransport", return_value=httpx.MockTransport(send)),
         ):
             response = await self.client.post(ROUTING_URL, json=DEMO)
-        self.assertEqual(response.status_code, 503)
-        self.assertEqual(response.json(), {"detail": "provider_not_configured"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual((response.json()["status"], response.json()["provider"]), ("ok", "openrouteservice"))
