@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
@@ -128,6 +128,32 @@ async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
         .order_by(SlaCase.deadline)
     )
     return list(result)
+
+
+async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCase]:
+    """Фиксирует просрочку открытых случаев ровно один раз (модуль 5).
+
+    Перевод OPEN -> VIOLATED выполняется атомарным условным UPDATE:
+    при гонке с завершением услуги (/complete) нарушение фиксирует только
+    тот обработчик, который первым сменил состояние; проигравший запрос
+    получает ноль строк и ничего не записывает. Исходный дедлайн
+    сохраняется, повторная обработка просроченного случая невозможна,
+    потому что выборка берёт только OPEN-случаи. Коммит остаётся
+    на вызывающей стороне.
+    """
+    cases = await fetch_overdue_cases(db, now)
+    violated: list[SlaCase] = []
+    for case in cases:
+        result = await db.execute(
+            update(SlaCase)
+            .where(SlaCase.id == case.id, SlaCase.state == SlaCaseState.OPEN)
+            .values(state=SlaCaseState.VIOLATED)
+            .returning(SlaCase)
+        )
+        updated = result.scalar_one_or_none()
+        if updated is not None:
+            violated.append(updated)
+    return violated
 
 
 def deadline_met(case: SlaCase, completed_at: datetime) -> bool:

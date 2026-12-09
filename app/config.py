@@ -32,6 +32,10 @@ class Settings(NLPSettings):
     DISPATCH_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
     DISPATCH_RECOVERY_ENABLED: bool = True
 
+    # Настройки модуля 5 (контроль SLA исполнения)
+    SLA_OVERDUE_CHECK_ENABLED: bool = True
+    SLA_OVERDUE_CHECK_INTERVAL_SECONDS: float = Field(default=30.0, ge=2.0, le=300.0)
+
     @model_validator(mode="after")
     def validate_dispatch_budget(self) -> "Settings":
         if self.DISPATCH_LEASE_SECONDS + self.DISPATCH_FINALIZATION_RESERVE_SECONDS >= self.dispatch_budget_seconds:

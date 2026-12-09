@@ -24,6 +24,7 @@ from routers.routing import router as routing_router
 from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
 from services.dispatch_recovery import DispatchRecovery
+from services import sla as sla_service
 
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
 
@@ -43,10 +44,37 @@ async def _assignment_timeout_watcher() -> None:
             )
 
 
+async def _sla_overdue_watcher() -> None:
+    """Фоновая фиксация просроченных SLA-случаев (модуль 5)."""
+    while True:
+        try:
+            await asyncio.sleep(settings.SLA_OVERDUE_CHECK_INTERVAL_SECONDS)
+            async with database.async_session() as db:
+                violated = await sla_service.mark_overdue_violations(
+                    db, sla_service.utcnow()
+                )
+                if violated:
+                    await db.commit()
+                    logging.getLogger(__name__).warning(
+                        "МС5: зафиксирована просрочка SLA случаев: %s",
+                        [str(case.id) for case in violated],
+                    )
+                else:
+                    await db.rollback()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Ошибка фоновой проверки просрочки SLA"
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await redis_client.connect_redis()
     tasks = [asyncio.create_task(_assignment_timeout_watcher())]
+    if settings.SLA_OVERDUE_CHECK_ENABLED:
+        tasks.append(asyncio.create_task(_sla_overdue_watcher()))
     try:
         if settings.DISPATCH_RECOVERY_ENABLED:
             recovery = DispatchRecovery(database.async_session, settings, AssignmentService(database.async_session))

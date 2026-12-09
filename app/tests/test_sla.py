@@ -14,6 +14,7 @@ with isolated_settings():
         deadline_met,
         fetch_overdue_cases,
         is_overdue,
+        mark_overdue_violations,
         register_escalation,
         start_control,
     )
@@ -134,6 +135,49 @@ class FetchOverdueTest(IsolatedAsyncioTestCase):
 
         cases = await fetch_overdue_cases(db, T0)
         self.assertEqual(cases, [overdue])
+
+
+class MarkOverdueViolationsTest(IsolatedAsyncioTestCase):
+    async def test_marks_open_overdue_case_once(self):
+        case = make_case(deadline=T0 - timedelta(seconds=1))
+        db = AsyncMock()
+        db.scalars.return_value = [case]
+        db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: case)
+
+        violated = await mark_overdue_violations(db, T0)
+        self.assertEqual(violated, [case])
+        db.execute.assert_awaited_once()
+
+    async def test_race_with_complete_skips_case(self):
+        # /complete успел первым: условный UPDATE не тронул ни одной строки.
+        case = make_case(deadline=T0 - timedelta(seconds=1))
+        db = AsyncMock()
+        db.scalars.return_value = [case]
+        db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: None)
+
+        violated = await mark_overdue_violations(db, T0)
+        self.assertEqual(violated, [])
+
+    async def test_no_overdue_cases_nothing_marked(self):
+        db = AsyncMock()
+        db.scalars.return_value = []
+
+        violated = await mark_overdue_violations(db, T0)
+        self.assertEqual(violated, [])
+        db.execute.assert_not_awaited()
+
+    async def test_second_pass_does_not_duplicate_violation(self):
+        # После фиксации случай перестаёт быть OPEN: повторный проход
+        # не находит его в выборке и не дублирует нарушение.
+        case = make_case(deadline=T0 - timedelta(seconds=1))
+        db = AsyncMock()
+        db.scalars.side_effect = [[case], []]
+        db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: case)
+
+        first = await mark_overdue_violations(db, T0)
+        second = await mark_overdue_violations(db, T0)
+        self.assertEqual(first, [case])
+        self.assertEqual(second, [])
 
 
 class CompleteExecutionTest(IsolatedAsyncioTestCase):
