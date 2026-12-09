@@ -19,6 +19,7 @@ import database
 from database import engine
 import redis_client
 from routers.assignments import router as assignments_router
+from routers.escalations import router as escalations_router
 from routers.requests import router as requests_router
 from routers.routing import router as routing_router
 from routers.sla import router as sla_router
@@ -156,6 +157,7 @@ app.include_router(requests_router)
 app.include_router(assignments_router)
 app.include_router(routing_router)
 app.include_router(sla_router)
+app.include_router(escalations_router)
 
 
 @app.exception_handler(RequestValidationError)

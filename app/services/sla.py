@@ -199,3 +199,51 @@ async def complete_execution(
     case.state = SlaCaseState.RESOLVED
     case.closed_at = completed_at
     return case
+
+
+# --- Очередь эскалаций для оператора (интерфейс модуля 5) ---
+
+
+async def fetch_case(db: AsyncSession, case_id: UUID) -> SlaCase | None:
+    """Возвращает случай по идентификатору."""
+    result = await db.scalars(select(SlaCase).where(SlaCase.id == case_id))
+    return result.first()
+
+
+async def fetch_case_queue(
+    db: AsyncSession,
+    *,
+    states: list[SlaCaseState] | None = None,
+    limit: int = 100,
+) -> list[SlaCase]:
+    """Очередь SLA-случаев для оператора, срочные (по дедлайну) первыми."""
+    query = select(SlaCase).order_by(SlaCase.deadline).limit(limit)
+    if states:
+        query = query.where(SlaCase.state.in_(states))
+    result = await db.scalars(query)
+    return list(result)
+
+
+async def resolve_case(db: AsyncSession, case_id: UUID, *, now: datetime) -> SlaCase | None:
+    """Закрывает случай оператором (состояние CLOSED).
+
+    Активные случаи (OPEN, VIOLATED, ESCALATED) закрываются однократно;
+    уже закрытые (CLOSED, RESOLVED) не меняются. Возвращает закрытый случай
+    либо None, если случай не найден или уже закрыт — различие решает
+    вызывающая сторона отдельной выборкой. Коммит на вызывающей стороне.
+    """
+    result = await db.execute(
+        update(SlaCase)
+        .where(
+            SlaCase.id == case_id,
+            SlaCase.state.not_in([SlaCaseState.CLOSED, SlaCaseState.RESOLVED]),
+        )
+        .values(state=SlaCaseState.CLOSED, closed_at=now)
+        .returning(SlaCase)
+    )
+    case = result.scalar_one_or_none()
+    if case is None:
+        return None
+    case.state = SlaCaseState.CLOSED
+    case.closed_at = now
+    return case
