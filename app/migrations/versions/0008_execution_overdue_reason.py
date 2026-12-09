@@ -5,7 +5,8 @@ from alembic import op
 
 
 revision = "0008_execution_overdue_reason"
-down_revision = "0007_dispatch_operations"
+# Продолжает цепочку миграции цен МС2 (PR #54), чтобы не было двух голов.
+down_revision = "8de3351c2875"
 branch_labels = None
 depends_on = None
 
