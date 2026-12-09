@@ -1,6 +1,7 @@
 import enum
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import (
@@ -8,6 +9,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    Numeric,
     String,
     UniqueConstraint,
     func,
@@ -74,7 +76,7 @@ class Recommendation(Base):
     candidates: Mapped[list[dict[str, Any]]] = mapped_column(
         JSONB(none_as_null=True),
         nullable=False,
-        comment="Упорядоченный список RankedCandidate (contractor_id, truck_id, rank, score, eta)",
+        comment="Упорядоченный список RankedCandidate (contractor_id, truck_id, rank, score, eta, estimated_price)",
     )
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
@@ -128,6 +130,11 @@ class Assignment(Base):
         nullable=True,
     )
     assigned_truck_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
+    assigned_price: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
+        nullable=True,
+        comment="Итоговая согласованная стоимость услуги в рублях",
+    )
     current_attempt_order: Mapped[int] = mapped_column(
         Integer, nullable=False, default=0, server_default=text("0"),
     )
@@ -202,6 +209,21 @@ class AssignmentAttempt(Base):
     rank: Mapped[int] = mapped_column(Integer, nullable=False)
     score: Mapped[float | None] = mapped_column(Float, nullable=True)
     eta_to_pickup_seconds: Mapped[float | None] = mapped_column(Float, nullable=True)
+    base_price: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
+        nullable=True,
+        comment="Базовая стоимость услуги на момент оффера (руб.)",
+    )
+    price_per_minute: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
+        nullable=True,
+        comment="Стоимость минуты пути на момент оффера (руб.)",
+    )
+    estimated_price: Mapped[Decimal | None] = mapped_column(
+        Numeric(10, 2),
+        nullable=True,
+        comment="Итоговая расчётная стоимость услуги на момент оффера (руб.)",
+    )
 
     status: Mapped[AttemptStatus] = mapped_column(
         attempt_status_type,

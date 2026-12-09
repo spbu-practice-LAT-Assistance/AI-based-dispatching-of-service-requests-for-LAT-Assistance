@@ -7,6 +7,7 @@ import uuid
 from contextlib import suppress
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from typing import Any
 
 from sqlalchemy import exists, or_, select
@@ -120,6 +121,18 @@ def _parse_uuid_or_none(value: str) -> uuid.UUID | None:
         return uuid.UUID(value)
     except (ValueError, TypeError):
         return None
+
+
+def _to_decimal_or_none(value: float | Decimal | None) -> Decimal | None:
+    if value is None:
+        return None
+    return Decimal(str(round(float(value), 2)))
+
+
+def _to_float_or_none(value: float | Decimal | None) -> float | None:
+    if value is None:
+        return None
+    return float(value)
 
 
 class AssignmentService:
@@ -463,6 +476,7 @@ class AssignmentService:
                 assignment.status = AssignmentStatus.ASSIGNED
                 assignment.assigned_contractor_id = attempt.contractor_id
                 assignment.assigned_truck_id = attempt.truck_id
+                assignment.assigned_price = attempt.estimated_price
                 assignment.completed_at = current_time
 
                 eta_minutes = (
@@ -486,6 +500,7 @@ class AssignmentService:
                         request_id=assignment.request_id,
                         contractor_id=attempt.contractor_id,
                         estimated_arrival_minutes=eta_minutes,
+                        estimated_price=_to_float_or_none(attempt.estimated_price),
                         assigned_at=current_time,
                     )
                 )
@@ -780,6 +795,9 @@ class AssignmentService:
             rank=chosen_ranked.rank,
             score=chosen_ranked.score,
             eta_to_pickup_seconds=chosen_ranked.eta_to_pickup_seconds,
+            base_price=_to_decimal_or_none(chosen_ranked.base_price),
+            price_per_minute=_to_decimal_or_none(chosen_ranked.price_per_minute),
+            estimated_price=_to_decimal_or_none(chosen_ranked.estimated_price),
             status=AttemptStatus.OFFERED,
             offered_at=now,
             expires_at=attempt_expires_at,
@@ -804,6 +822,7 @@ class AssignmentService:
             ),
             vehicle_category=request.vehicle_category if request and request.vehicle_category else "",
             eta_to_pickup_seconds=chosen_ranked.eta_to_pickup_seconds,
+            estimated_price=chosen_ranked.estimated_price,
             expires_at=attempt_expires_at,
         )
         return _PostCommitAction(offer=offer)

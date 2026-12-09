@@ -13,4 +13,5 @@ RUN pixi install --locked
 COPY . .
 
 # Run application using Pixi environment
-CMD ["sh", "-ec", "pixi run --locked alembic current --check-heads && exec pixi run --locked start"]
+# Run migrations, seed contractors/prices, and start application
+CMD ["sh", "-ec", "pixi run --locked alembic upgrade head && pixi run --locked python seed_contractors.py && exec pixi run --locked start"]

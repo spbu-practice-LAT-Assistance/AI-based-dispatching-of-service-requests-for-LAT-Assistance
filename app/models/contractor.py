@@ -1,8 +1,21 @@
 import uuid
 from datetime import datetime
+from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint, func, text
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    DateTime,
+    Float,
+    ForeignKey,
+    Integer,
+    Numeric,
+    String,
+    UniqueConstraint,
+    func,
+    text,
+)
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -58,9 +71,63 @@ class Contractor(Base):
 
     orders: Mapped[list["ContractorOrder"]] = relationship(back_populates="contractor")
     rating: Mapped["ContractorRating | None"] = relationship(back_populates="contractor", uselist=False)
+    service_prices: Mapped[list["ContractorServicePrice"]] = relationship(
+        back_populates="contractor",
+        cascade="all, delete-orphan",
+    )
 
     def __repr__(self) -> str:
         return f"<Contractor {self.id} '{self.name}'>"
+
+
+class ContractorServicePrice(Base):
+    """Тариф исполнителя на конкретную услугу: базовая цена + цена минуты пути (в рублях)."""
+
+    __tablename__ = "contractor_service_prices"
+    __table_args__ = (
+        UniqueConstraint(
+            "contractor_id",
+            "service_type",
+            name="uq_contractor_service_prices_contractor_service",
+        ),
+        CheckConstraint(
+            "base_price >= 0",
+            name="ck_contractor_service_prices_base_price_non_negative",
+        ),
+        CheckConstraint(
+            "price_per_minute >= 0",
+            name="ck_contractor_service_prices_ppm_non_negative",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    contractor_id: Mapped[str] = mapped_column(
+        String(64),
+        ForeignKey("contractors.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    service_type: Mapped[str] = mapped_column(String(64), nullable=False, index=True)
+    base_price: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2),
+        nullable=False,
+        comment="Базовая стоимость услуги в рублях",
+    )
+    price_per_minute: Mapped[Decimal] = mapped_column(
+        Numeric(10, 2),
+        nullable=False,
+        comment="Стоимость минуты пути до заказчика в рублях",
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), onupdate=func.now())
+
+    contractor: Mapped["Contractor"] = relationship(back_populates="service_prices")
+
+    def __repr__(self) -> str:
+        return (
+            f"<ContractorServicePrice contractor={self.contractor_id} "
+            f"service={self.service_type} base={self.base_price} ppm={self.price_per_minute}>"
+        )
 
 
 class ContractorOrder(Base):

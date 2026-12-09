@@ -42,6 +42,7 @@ services:
       - "${APP_PORT:-8000}:8000"
     volumes:
       - ./app:/app
+      - ./mock_data:/mock_data:ro
       - /app/.pixi
     healthcheck:
       test: ["CMD", "/app/.pixi/envs/default/bin/python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=6).close()"]

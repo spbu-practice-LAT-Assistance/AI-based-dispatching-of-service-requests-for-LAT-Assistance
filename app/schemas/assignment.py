@@ -35,6 +35,9 @@ class AssignmentAttemptResponse(BaseModel):
     rank: int
     score: float | None = None
     eta_to_pickup_seconds: float | None = None
+    base_price: float | None = None
+    price_per_minute: float | None = None
+    estimated_price: float | None = None
     status: AttemptStatus
     offered_at: datetime
     expires_at: datetime
@@ -55,6 +58,7 @@ class AssignmentResponse(BaseModel):
     status: AssignmentStatus
     assigned_contractor_id: str | None = None
     assigned_truck_id: str | None = None
+    assigned_price: float | None = None
     current_attempt_order: int
     window_started_at: datetime
     window_expires_at: datetime

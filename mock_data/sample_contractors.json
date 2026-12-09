@@ -24,7 +24,24 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 60.0365,
-    "location_lon": 30.3292
+    "location_lon": 30.3292,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 7100,
+        "price_per_minute": 95,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000002",
@@ -48,7 +65,19 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 60.0629,
-    "location_lon": 30.3442
+    "location_lon": 30.3442,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4400,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000003",
@@ -74,7 +103,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 60.0837,
-    "location_lon": 30.3254
+    "location_lon": 30.3254,
+    "service_prices": {
+      "towing": {
+        "base_price": 3300,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000004",
@@ -98,7 +144,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 60.068,
-    "location_lon": 30.2905
+    "location_lon": 30.2905,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4300,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000005",
@@ -124,7 +182,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 60.0528,
-    "location_lon": 30.4415
+    "location_lon": 30.4415,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000006",
@@ -147,7 +222,14 @@
     "max_concurrent_requests": 6,
     "is_available": true,
     "location_lat": 60.0681,
-    "location_lon": 30.3414
+    "location_lon": 30.3414,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "b81293c3-3345-4cd9-01ef-0123456789ab",
@@ -174,7 +256,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.8481,
-    "location_lon": 30.4661
+    "location_lon": 30.4661,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000008",
@@ -199,7 +298,24 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 59.8398,
-    "location_lon": 30.4912
+    "location_lon": 30.4912,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4400,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000009",
@@ -224,7 +340,24 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 59.8562,
-    "location_lon": 30.453
+    "location_lon": 30.453,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4800,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000010",
@@ -249,7 +382,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.8315,
-    "location_lon": 30.5015
+    "location_lon": 30.5015,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6400,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000011",
@@ -273,7 +418,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.8654,
-    "location_lon": 30.4495
+    "location_lon": 30.4495,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000012",
@@ -296,7 +453,14 @@
     "max_concurrent_requests": 6,
     "is_available": true,
     "location_lat": 59.8476,
-    "location_lon": 30.4658
+    "location_lon": 30.4658,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000013",
@@ -322,7 +486,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.8891,
-    "location_lon": 30.5072
+    "location_lon": 30.5072,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4900,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 90,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000014",
@@ -346,7 +527,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.9078,
-    "location_lon": 30.4835
+    "location_lon": 30.4835,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000015",
@@ -372,7 +565,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.9456,
-    "location_lon": 30.5654
+    "location_lon": 30.5654,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4700,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2100,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000016",
@@ -396,7 +606,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.9562,
-    "location_lon": 30.4612
+    "location_lon": 30.4612,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000017",
@@ -423,7 +645,24 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 59.8105,
-    "location_lon": 30.318
+    "location_lon": 30.318,
+    "service_prices": {
+      "towing": {
+        "base_price": 4000,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5100,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 7100,
+        "price_per_minute": 100,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000018",
@@ -448,7 +687,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.8442,
-    "location_lon": 30.3215
+    "location_lon": 30.3215,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5100,
+        "price_per_minute": 75,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000019",
@@ -473,7 +729,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.809,
-    "location_lon": 30.382
+    "location_lon": 30.382,
+    "service_prices": {
+      "towing": {
+        "base_price": 3300,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6400,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000020",
@@ -498,7 +766,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.754,
-    "location_lon": 30.591
+    "location_lon": 30.591,
+    "service_prices": {
+      "towing": {
+        "base_price": 3200,
+        "price_per_minute": 45,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000021",
@@ -524,7 +804,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.8638,
-    "location_lon": 30.2348
+    "location_lon": 30.2348,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6600,
+        "price_per_minute": 90,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000022",
@@ -548,7 +845,19 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 59.858,
-    "location_lon": 30.283
+    "location_lon": 30.283,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000023",
@@ -574,7 +883,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.8084,
-    "location_lon": 30.1645
+    "location_lon": 30.1645,
+    "service_prices": {
+      "towing": {
+        "base_price": 3800,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2500,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000024",
@@ -598,7 +924,19 @@
     "max_concurrent_requests": 3,
     "is_available": false,
     "location_lat": 59.849,
-    "location_lon": 30.092
+    "location_lon": 30.092,
+    "service_prices": {
+      "towing": {
+        "base_price": 3100,
+        "price_per_minute": 50,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 60,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000025",
@@ -623,7 +961,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 60.034,
-    "location_lon": 30.4328
+    "location_lon": 30.4328,
+    "service_prices": {
+      "towing": {
+        "base_price": 3700,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4900,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6500,
+        "price_per_minute": 85,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000026",
@@ -648,7 +1003,24 @@
     "max_concurrent_requests": 3,
     "is_available": true,
     "location_lat": 60.0085,
-    "location_lon": 30.402
+    "location_lon": 30.402,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 5000,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2400,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000027",
@@ -674,7 +1046,24 @@
     "max_concurrent_requests": 4,
     "is_available": true,
     "location_lat": 59.9972,
-    "location_lon": 30.249
+    "location_lon": 30.249,
+    "service_prices": {
+      "towing": {
+        "base_price": 3400,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4600,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      },
+      "lcv_box_towing": {
+        "base_price": 6200,
+        "price_per_minute": 80,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000028",
@@ -698,7 +1087,19 @@
     "max_concurrent_requests": 2,
     "is_available": true,
     "location_lat": 60.0145,
-    "location_lon": 30.221
+    "location_lon": 30.221,
+    "service_prices": {
+      "towing": {
+        "base_price": 3500,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4800,
+        "price_per_minute": 65,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000029",
@@ -725,7 +1126,24 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 59.9018,
-    "location_lon": 30.2912
+    "location_lon": 30.2912,
+    "service_prices": {
+      "towing": {
+        "base_price": 3600,
+        "price_per_minute": 55,
+        "currency": "RUB"
+      },
+      "lcv_cmf_towing": {
+        "base_price": 4500,
+        "price_per_minute": 70,
+        "currency": "RUB"
+      },
+      "vehicle_relocation": {
+        "base_price": 2300,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   },
   {
     "id": "c1a40210-1b22-4d11-8e01-100000000030",
@@ -748,6 +1166,13 @@
     "max_concurrent_requests": 5,
     "is_available": true,
     "location_lat": 59.8825,
-    "location_lon": 30.3924
+    "location_lon": 30.3924,
+    "service_prices": {
+      "vehicle_relocation": {
+        "base_price": 2600,
+        "price_per_minute": 40,
+        "currency": "RUB"
+      }
+    }
   }
 ]
