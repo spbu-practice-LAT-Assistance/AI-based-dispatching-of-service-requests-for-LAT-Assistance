@@ -41,11 +41,14 @@ async def start_control(
     request_id: UUID,
     stage: SlaStage,
     deadline: datetime,
+    details: dict[str, Any] | None = None,
 ) -> SlaCase:
     """Фиксирует начало контроля срока: дедлайн передаёт модуль 2.
 
     Повторный вызов для той же заявки возвращает уже открытый случай
-    вместо создания дубликата.
+    вместо создания дубликата. Параметр details позволяет сохранить
+    контекст контроля (например, согласованную стоимость заказа)
+    в деталях случая; у уже открытого случая детали не меняются.
     """
     existing = await _latest_open_case(db, request_id)
     if existing is not None:
@@ -55,6 +58,7 @@ async def start_control(
         stage=stage,
         state=SlaCaseState.OPEN,
         deadline=deadline,
+        details=details,
     )
     db.add(case)
     return case

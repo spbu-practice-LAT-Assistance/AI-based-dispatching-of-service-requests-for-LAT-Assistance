@@ -48,14 +48,22 @@ class Module5ClientImpl:
 
         Реального канала доставки в MVP нет: оффер фиксируется в журнале,
         ответ помечает доставку как успешную через канал "log".
+        Ориентировочная стоимость заказа включается в полезную нагрузку,
+        только если модуль 2 её передал (estimated_price is None — строка опускается).
         """
         message_id = f"sla-offer-{uuid.uuid4().hex[:10]}"
+        price_note = (
+            f" estimated_price={offer.estimated_price:.2f}₽"
+            if offer.estimated_price is not None
+            else ""
+        )
         logger.info(
-            "МС5: оффер assignment_id=%s attempt_order=%s contractor_id=%s expires_at=%s",
+            "МС5: оффер assignment_id=%s attempt_order=%s contractor_id=%s expires_at=%s%s",
             offer.assignment_id,
             offer.attempt_order,
             offer.contractor_id,
             offer.expires_at,
+            price_note,
         )
         return OfferDeliveryResult(
             delivered=True,
@@ -67,6 +75,9 @@ class Module5ClientImpl:
         """Запускает SLA-контроль исполнения: дедлайн = assigned_at + ETA прибытия.
 
         Без ETA контроль не открывается: контролировать нечего.
+        Согласованная стоимость заказа (estimated_price) сохраняется
+        в деталях открываемого случая для контекста SLA-мониторинга;
+        если модуль 2 её не передал, details не заполняются.
         """
         if event.estimated_arrival_minutes is None:
             logger.info(
@@ -75,21 +86,38 @@ class Module5ClientImpl:
             )
             return
         deadline = event.assigned_at + timedelta(minutes=event.estimated_arrival_minutes)
+        details = (
+            {"estimated_price": event.estimated_price}
+            if event.estimated_price is not None
+            else None
+        )
         try:
             async with self._sessions() as db:
-                await sla_service.start_control(
-                    db, event.request_id, SlaStage.EXECUTION, deadline,
-                )
+                if details is not None:
+                    await sla_service.start_control(
+                        db, event.request_id, SlaStage.EXECUTION, deadline,
+                        details=details,
+                    )
+                else:
+                    await sla_service.start_control(
+                        db, event.request_id, SlaStage.EXECUTION, deadline,
+                    )
                 await db.commit()
         except Exception as exc:
             raise NotificationServiceError(
                 f"МС5: не удалось открыть контроль исполнения "
                 f"request_id={event.request_id}: {exc}"
             ) from exc
+        price_note = (
+            f" estimated_price={event.estimated_price:.2f}₽"
+            if event.estimated_price is not None
+            else ""
+        )
         logger.info(
-            "МС5: открыт контроль исполнения request_id=%s deadline=%s",
+            "МС5: открыт контроль исполнения request_id=%s deadline=%s%s",
             event.request_id,
             deadline,
+            price_note,
         )
 
     async def notify_escalation(self, event: EscalationEvent) -> EscalationResult:
