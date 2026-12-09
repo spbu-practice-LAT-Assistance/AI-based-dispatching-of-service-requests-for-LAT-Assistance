@@ -58,7 +58,8 @@ async def _sla_overdue_watcher() -> None:
                 if violated:
                     await db.commit()
                     logging.getLogger(__name__).warning(
-                        "МС5: зафиксирована просрочка SLA случаев: %s",
+                        "МС5: зафиксирована просрочка SLA (execution_overdue), "
+                        "случаи на ручной разбор оператору: %s",
                         [str(case.id) for case in violated],
                     )
                 else:

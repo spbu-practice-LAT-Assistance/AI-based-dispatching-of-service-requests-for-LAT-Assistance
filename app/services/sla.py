@@ -22,8 +22,13 @@ def utcnow() -> datetime:
 
 
 def is_overdue(case: SlaCase, now: datetime) -> bool:
-    """Срок нарушен, если текущее время достигло дедлайна (включительно)."""
-    return now >= case.deadline
+    """Срок нарушен, только если текущее время строго больше дедлайна.
+
+    Дедлайн включителен для завершения (completed_at == deadline ещё
+    соблюдает срок, см. deadline_met), поэтому фиксация нарушения —
+    строгое неравенство.
+    """
+    return now > case.deadline
 
 
 async def _latest_open_case(db: AsyncSession, request_id: UUID) -> SlaCase | None:
@@ -114,16 +119,17 @@ async def register_escalation(
 
 
 async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
-    """Возвращает открытые случаи с наступившим дедлайном.
+    """Возвращает открытые случаи с наступившим дедлайном (строго после).
 
     Выборка из базы после перезапуска восстанавливает контроль
-    над всеми незакрытыми таймерами.
+    над всеми незакрытыми таймерами. Граница согласована с модулем 2:
+    completed_at == deadline ещё соблюдает срок, нарушение — после дедлайна.
     """
     result = await db.scalars(
         select(SlaCase)
         .where(
             SlaCase.state == SlaCaseState.OPEN,
-            SlaCase.deadline <= now,
+            SlaCase.deadline < now,
         )
         .order_by(SlaCase.deadline)
     )
@@ -140,15 +146,18 @@ async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCa
     сохраняется, повторная обработка просроченного случая невозможна,
     потому что выборка берёт только OPEN-случаи. Случаи ожидания ответа
     заказчика (violation_reason задан на открытом случае) не трогаются:
-    ими занимается services.clarification. Коммит остаётся
-    на вызывающей стороне.
+    ими занимается services.clarification. Нарушенный случай получает
+    причину execution_overdue и доступен оператору в очереди эскалаций
+    (ручной разбор, без автоматической отмены назначения). Коммит остаётся
+    на вызывающей стороне. Граница согласована с модулем 2: нарушение
+    фиксируется строго после дедлайна.
     """
     result = await db.scalars(
         select(SlaCase)
         .where(
             SlaCase.state == SlaCaseState.OPEN,
             SlaCase.violation_reason.is_(None),
-            SlaCase.deadline <= now,
+            SlaCase.deadline < now,
         )
         .order_by(SlaCase.deadline)
     )
@@ -158,11 +167,16 @@ async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCa
         result = await db.execute(
             update(SlaCase)
             .where(SlaCase.id == case.id, SlaCase.state == SlaCaseState.OPEN)
-            .values(state=SlaCaseState.VIOLATED)
+            .values(
+                state=SlaCaseState.VIOLATED,
+                violation_reason=SlaViolationReason.EXECUTION_OVERDUE,
+            )
             .returning(SlaCase)
         )
         updated = result.scalar_one_or_none()
         if updated is not None:
+            updated.state = SlaCaseState.VIOLATED
+            updated.violation_reason = SlaViolationReason.EXECUTION_OVERDUE
             violated.append(updated)
     return violated
 

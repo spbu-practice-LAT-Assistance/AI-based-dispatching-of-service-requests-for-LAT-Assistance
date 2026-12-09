@@ -50,9 +50,11 @@ class OverdueBoundaryTest(TestCase):
         case = make_case(deadline=T0 + timedelta(seconds=60))
         self.assertFalse(is_overdue(case, T0 + timedelta(seconds=59)))
 
-    def test_overdue_exactly_at_deadline(self):
+    def test_not_overdue_exactly_at_deadline(self):
+        # Дедлайн включителен для завершения: completed_at == deadline
+        # ещё соблюдает срок, поэтому нарушение — только строго после.
         case = make_case(deadline=T0 + timedelta(seconds=60))
-        self.assertTrue(is_overdue(case, T0 + timedelta(seconds=60)))
+        self.assertFalse(is_overdue(case, T0 + timedelta(seconds=60)))
 
     def test_overdue_after_deadline(self):
         case = make_case(deadline=T0 + timedelta(seconds=60))
@@ -149,6 +151,7 @@ class MarkOverdueViolationsTest(IsolatedAsyncioTestCase):
 
         violated = await mark_overdue_violations(db, T0)
         self.assertEqual(violated, [case])
+        self.assertEqual(case.violation_reason, SlaViolationReason.EXECUTION_OVERDUE)
         db.execute.assert_awaited_once()
 
     async def test_race_with_complete_skips_case(self):

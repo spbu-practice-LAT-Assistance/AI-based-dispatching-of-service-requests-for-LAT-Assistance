@@ -34,6 +34,7 @@ class SlaViolationReason(str, enum.Enum):
     PROVIDER_ERROR = "provider_error"                    # сбой провайдера маршрутизации
     CANDIDATES_EXHAUSTED = "candidates_exhausted"        # кандидаты исчерпаны
     SLA_WINDOW_EXPIRED = "sla_window_expired"            # истёк общий срок назначения
+    EXECUTION_OVERDUE = "execution_overdue"              # просрочка исполнения после назначения
 
 
 sla_case_state_type = ENUM(
