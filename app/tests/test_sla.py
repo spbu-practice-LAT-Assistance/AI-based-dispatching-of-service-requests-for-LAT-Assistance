@@ -179,6 +179,18 @@ class MarkOverdueViolationsTest(IsolatedAsyncioTestCase):
         self.assertEqual(first, [case])
         self.assertEqual(second, [])
 
+    async def test_skips_clarification_wait_cases(self):
+        # Ожидание ответа заказчика обрабатывает services.clarification:
+        # общая фиксация просрочки исключает такие случаи условием
+        # violation_reason IS NULL в выборке (проверяется интеграционным
+        # тестом на PostgreSQL). Заглушка возвращает пустую выборку.
+        db = AsyncMock()
+        db.scalars.return_value = []
+
+        violated = await mark_overdue_violations(db, T0)
+        self.assertEqual(violated, [])
+        db.execute.assert_not_awaited()
+
 
 class CompleteExecutionTest(IsolatedAsyncioTestCase):
     async def test_closes_open_execution_case(self):

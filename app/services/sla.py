@@ -138,10 +138,21 @@ async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCa
     тот обработчик, который первым сменил состояние; проигравший запрос
     получает ноль строк и ничего не записывает. Исходный дедлайн
     сохраняется, повторная обработка просроченного случая невозможна,
-    потому что выборка берёт только OPEN-случаи. Коммит остаётся
+    потому что выборка берёт только OPEN-случаи. Случаи ожидания ответа
+    заказчика (violation_reason задан на открытом случае) не трогаются:
+    ими занимается services.clarification. Коммит остаётся
     на вызывающей стороне.
     """
-    cases = await fetch_overdue_cases(db, now)
+    result = await db.scalars(
+        select(SlaCase)
+        .where(
+            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.violation_reason.is_(None),
+            SlaCase.deadline <= now,
+        )
+        .order_by(SlaCase.deadline)
+    )
+    cases = list(result)
     violated: list[SlaCase] = []
     for case in cases:
         result = await db.execute(

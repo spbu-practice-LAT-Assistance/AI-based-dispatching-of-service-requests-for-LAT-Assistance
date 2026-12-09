@@ -24,6 +24,7 @@ from routers.routing import router as routing_router
 from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
 from services.dispatch_recovery import DispatchRecovery
+from services import clarification as clarification_service
 from services import sla as sla_service
 
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
@@ -69,12 +70,50 @@ async def _sla_overdue_watcher() -> None:
             )
 
 
+async def _clarification_watcher() -> None:
+    """Фоновое уточнение данных у заказчиков и контроль ожидания (модуль 5)."""
+    while True:
+        try:
+            await asyncio.sleep(settings.CLARIFICATION_CHECK_INTERVAL_SECONDS)
+            async with database.async_session() as db:
+                now = sla_service.utcnow()
+                started = await clarification_service.process_pending(
+                    db, now, settings.CLARIFICATION_WAIT_SECONDS
+                )
+                outcome = await clarification_service.process_overdue(
+                    db,
+                    now=now,
+                    wait_seconds=settings.CLARIFICATION_WAIT_SECONDS,
+                    max_notices=settings.CLARIFICATION_MAX_NOTICES,
+                )
+                handled = started + outcome["repeated"] + outcome["escalated"]
+                if handled:
+                    await db.commit()
+                    logging.getLogger(__name__).info(
+                        "МС5: уточнения у заказчиков — новых: %s, повторных: %s, "
+                        "эскалаций оператору: %s",
+                        len(started),
+                        len(outcome["repeated"]),
+                        len(outcome["escalated"]),
+                    )
+                else:
+                    await db.rollback()
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logging.getLogger(__name__).exception(
+                "Ошибка фоновой обработки уточнений у заказчиков"
+            )
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     await redis_client.connect_redis()
     tasks = [asyncio.create_task(_assignment_timeout_watcher())]
     if settings.SLA_OVERDUE_CHECK_ENABLED:
         tasks.append(asyncio.create_task(_sla_overdue_watcher()))
+    if settings.CLARIFICATION_CHECK_ENABLED:
+        tasks.append(asyncio.create_task(_clarification_watcher()))
     try:
         if settings.DISPATCH_RECOVERY_ENABLED:
             recovery = DispatchRecovery(database.async_session, settings, AssignmentService(database.async_session))
