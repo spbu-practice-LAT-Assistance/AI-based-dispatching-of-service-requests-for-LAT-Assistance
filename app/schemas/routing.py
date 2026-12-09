@@ -6,6 +6,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from schemas.request import Latitude, Longitude
 
 
+RoutingProvider = Literal["mock", "yandex", "openrouteservice"]
+
+
 class RoutingInput(BaseModel):
     model_config = ConfigDict(extra="forbid", frozen=True)
 
@@ -78,7 +81,7 @@ class RouteLeg(RouteEstimate):
 
 class RoutePlan(BaseModel):
     status: RouteStatus
-    provider: Literal["mock", "yandex"]
+    provider: RoutingProvider
     approach: RouteLeg | None = None
     tow: RouteLeg | None = None
     missing_fields: tuple[str, ...] = ()

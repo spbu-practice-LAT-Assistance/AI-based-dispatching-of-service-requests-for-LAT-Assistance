@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from asyncio import timeout
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AbstractAsyncContextManager, asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from math import asin, ceil, cos, radians, sin, sqrt
 from typing import TYPE_CHECKING, Annotated, Literal, Protocol
@@ -12,13 +12,15 @@ from pydantic import BaseModel, Field, SecretStr, ValidationError
 
 from schemas.routing import (
     RouteEstimate, RouteLeg, RoutePlan, RoutePoint, RouteStatus,
-    RoutingFailure, RoutingRequest, TowTruck, TruckProfile,
+    RoutingFailure, RoutingProvider, RoutingRequest, TowTruck, TruckProfile,
 )
 
 if TYPE_CHECKING:
+    from config import Settings
     from services.request_dispatch import DispatchSnapshot
 
 YANDEX_ROUTE_URL = "https://api.routing.yandex.net/v2/route"
+OPENROUTESERVICE_ROUTE_URL = "https://api.heigit.org/openrouteservice/v2/directions/driving-hgv/json"
 
 
 class RoutingError(Exception):
@@ -28,7 +30,8 @@ class RoutingError(Exception):
 
 
 class Router(Protocol):
-    name: Literal["mock", "yandex"]
+    @property
+    def name(self) -> RoutingProvider: ...
 
     async def route(
         self, start: RoutePoint, end: RoutePoint, profile: TruckProfile, *,
@@ -188,6 +191,99 @@ class YandexRouter:
             raise RoutingError(RoutingFailure.INVALID_RESPONSE) from None
 
 
+class _OpenRouteServiceSummary(BaseModel):
+    distance: NonnegativeMeasure
+    duration: NonnegativeMeasure
+
+
+class _OpenRouteServiceRoute(BaseModel):
+    summary: _OpenRouteServiceSummary
+
+
+class _OpenRouteServiceQuery(BaseModel):
+    profile: Literal["driving-hgv"]
+
+
+class _OpenRouteServiceMetadata(BaseModel):
+    query: _OpenRouteServiceQuery
+
+
+class _OpenRouteServiceResponse(BaseModel):
+    routes: Annotated[list[_OpenRouteServiceRoute], Field(min_length=1, max_length=1)]
+    metadata: _OpenRouteServiceMetadata
+
+
+class _OpenRouteServiceErrorDetail(BaseModel):
+    code: int = Field(strict=True)
+
+
+class _OpenRouteServiceErrorResponse(BaseModel):
+    error: _OpenRouteServiceErrorDetail
+
+
+class OpenRouteServiceRouter:
+    name: Literal["openrouteservice"] = "openrouteservice"
+
+    def __init__(self, api_key: SecretStr, transport: httpx.AsyncBaseTransport, *, timeout_seconds: float) -> None:
+        self._api_key = api_key
+        self._transport = transport
+        self._timeout_seconds = timeout_seconds
+
+    async def route(
+        self, start: RoutePoint, end: RoutePoint, profile: TruckProfile, *,
+        departure_at: datetime | None = None,
+    ) -> RouteEstimate:
+        restrictions = {
+            "height": profile.height_m,
+            "width": profile.width_m,
+            "length": profile.length_m,
+            "weight": profile.weight_t,
+        }
+        if profile.axle_weight_t is not None:
+            restrictions["axleload"] = profile.axle_weight_t
+        request = httpx.Request(
+            "POST", OPENROUTESERVICE_ROUTE_URL,
+            headers={"Authorization": self._api_key.get_secret_value()},
+            json={
+                "coordinates": [[start.longitude, start.latitude], [end.longitude, end.latitude]],
+                "units": "m",
+                "instructions": False,
+                "geometry": False,
+                "options": {"vehicle_type": "hgv", "profile_params": {"restrictions": restrictions}},
+            },
+        )
+        try:
+            async with timeout(self._timeout_seconds):
+                response = await self._transport.handle_async_request(request)
+                try:
+                    if response.status_code == 404:
+                        _check_openrouteservice_not_found(await response.aread())
+                    _check_status(response.status_code)
+                    body = await response.aread()
+                finally:
+                    await response.aclose()
+        except (TimeoutError, httpx.TimeoutException):
+            raise RoutingError(RoutingFailure.TIMEOUT) from None
+        except (httpx.TransportError, OSError):
+            raise RoutingError(RoutingFailure.UNAVAILABLE) from None
+
+        try:
+            summary = _OpenRouteServiceResponse.model_validate_json(body).routes[0].summary
+        except ValidationError:
+            raise RoutingError(RoutingFailure.INVALID_RESPONSE) from None
+        return RouteEstimate(distance_meters=summary.distance, duration_seconds=summary.duration)
+
+
+def _check_openrouteservice_not_found(body: bytes) -> None:
+    try:
+        code = _OpenRouteServiceErrorResponse.model_validate_json(body).error.code
+    except ValidationError:
+        return
+    # ORS uses separate codes for a missing route and an unsnappable waypoint.
+    if code in (2009, 2010):
+        raise RoutingError(RoutingFailure.NO_ROUTE)
+
+
 def _check_status(code: int) -> None:
     if code == 200:
         return
@@ -202,7 +298,7 @@ def _check_status(code: int) -> None:
 
 @asynccontextmanager
 async def create_routing_service(
-    provider: Literal["mock", "yandex"], api_key: SecretStr | None = None, *, timeout_seconds: float = 5,
+    provider: RoutingProvider, api_key: SecretStr | None = None, *, timeout_seconds: float = 5,
 ) -> AsyncIterator[RoutingService]:
     if provider == "mock":
         yield RoutingService(MockRouter())
@@ -210,4 +306,17 @@ async def create_routing_service(
     if api_key is None or not api_key.get_secret_value().strip():
         raise RoutingError(RoutingFailure.NOT_CONFIGURED)
     async with httpx.AsyncHTTPTransport() as transport:
-        yield RoutingService(YandexRouter(api_key, transport, timeout_seconds=timeout_seconds))
+        router_type = OpenRouteServiceRouter if provider == "openrouteservice" else YandexRouter
+        yield RoutingService(router_type(api_key, transport, timeout_seconds=timeout_seconds))
+
+
+def create_configured_routing_service(settings: Settings) -> AbstractAsyncContextManager[RoutingService]:
+    if settings.ROUTING_PROVIDER == "openrouteservice":
+        return create_routing_service(
+            settings.ROUTING_PROVIDER, settings.OPENROUTESERVICE_API_KEY,
+            timeout_seconds=settings.OPENROUTESERVICE_TIMEOUT_SECONDS,
+        )
+    return create_routing_service(
+        settings.ROUTING_PROVIDER, settings.YANDEX_ROUTER_API_KEY,
+        timeout_seconds=settings.YANDEX_ROUTER_TIMEOUT_SECONDS,
+    )
