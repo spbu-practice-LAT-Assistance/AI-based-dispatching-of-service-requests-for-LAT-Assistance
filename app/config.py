@@ -35,6 +35,16 @@ class Settings(NLPSettings):
     DISPATCH_MAX_ATTEMPTS: int = Field(default=3, ge=1, le=10)
     DISPATCH_RECOVERY_ENABLED: bool = True
 
+    # Настройки модуля 5 (контроль SLA исполнения)
+    SLA_OVERDUE_CHECK_ENABLED: bool = True
+    SLA_OVERDUE_CHECK_INTERVAL_SECONDS: float = Field(default=30.0, ge=2.0, le=300.0)
+
+    # Настройки модуля 5 (уточнение данных у заказчика)
+    CLARIFICATION_CHECK_ENABLED: bool = True
+    CLARIFICATION_CHECK_INTERVAL_SECONDS: float = Field(default=15.0, ge=2.0, le=300.0)
+    CLARIFICATION_WAIT_SECONDS: float = Field(default=300.0, ge=30.0, le=3600.0)
+    CLARIFICATION_MAX_NOTICES: int = Field(default=2, ge=1, le=5)
+
     @model_validator(mode="after")
     def validate_dispatch_budget(self) -> "Settings":
         if self.DISPATCH_LEASE_SECONDS + self.DISPATCH_FINALIZATION_RESERVE_SECONDS >= self.dispatch_budget_seconds:

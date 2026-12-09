@@ -311,12 +311,12 @@ lat_check_cluster
 test "$(lat_docker image inspect --format '{{.Id}}' "$lat_app_image")" = "$(cat "$lat_run/app.image-id")"
 lat_diag app -B -m alembic upgrade head
 lat_diag app -B -m alembic current --check-heads
-test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0007_dispatch_operations
+test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0008_execution_overdue_reason
 ```
 
 ### Цепочка миграций
 
-Линейная цепочка — `0001_service_requests` → `0002_module1_models` → `0003_contractor_rating` → `0004_module2_models` → `0005_module5_sla` → `0006_schema_metadata` → `0007_dispatch_operations`. Последние две ревизии согласуют метаданные схемы и добавляют устойчивые операции диспетчеризации.
+Линейная цепочка — `0001_service_requests` → `0002_module1_models` → `0003_contractor_rating` → `0004_module2_models` → `0005_module5_sla` → `0006_schema_metadata` → `0007_dispatch_operations` → `0008_execution_overdue_reason`. Последние две ревизии согласуют метаданные схемы и добавляют устойчивые операции диспетчеризации; `0008` добавляет причину нарушения `execution_overdue` в перечисление `sla_violation_reason`.
 
 В ORM согласован серверный default для `contractor_ratings.note`, а миграция метаданных добавляет недостающие комментарии к `assignment_attempts.late_response_at`, `recommendations.candidates` и `sla_cases.details`. На контрольном прогоне `current --check-heads` подтвердил `0007_dispatch_operations`, а `alembic check` завершился с кодом 0 до и после регрессии. Переход с `0005_module5_sla` на отдельной БД сохранил синтетическую строку. При расхождении схемы и ORM выясните причину до запуска приложения.
 

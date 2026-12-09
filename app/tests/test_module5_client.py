@@ -83,6 +83,20 @@ class SendOfferTest(IsolatedAsyncioTestCase):
         self.assertEqual(result.channel, "log")
         self.assertTrue(result.external_message_id)
 
+    async def test_includes_price_in_payload_when_present(self):
+        with patch.object(module5_client, "logger") as log:
+            await client_with(AsyncMock()).send_offer(
+                make_offer(estimated_price=3500.0)
+            )
+        payload = " ".join(str(arg) for arg in log.info.call_args.args)
+        self.assertIn("estimated_price=3500.00₽", payload)
+
+    async def test_omits_price_when_not_provided(self):
+        with patch.object(module5_client, "logger") as log:
+            await client_with(AsyncMock()).send_offer(make_offer())
+        payload = " ".join(str(arg) for arg in log.info.call_args.args)
+        self.assertNotIn("estimated_price", payload)
+
 
 class NotifyAssignedTest(IsolatedAsyncioTestCase):
     async def test_opens_execution_control_with_eta_deadline(self):
@@ -102,6 +116,29 @@ class NotifyAssignedTest(IsolatedAsyncioTestCase):
         with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
             await client_with(db).notify_assigned(event)
         start.assert_not_awaited()
+
+    async def test_with_price_passes_details_to_control(self):
+        db = AsyncMock()
+        event = make_confirmed(estimated_price=3500.0)
+        with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
+            await client_with(db).notify_assigned(event)
+        start.assert_awaited_once_with(
+            db, event.request_id, SlaStage.EXECUTION,
+            T0 + timedelta(minutes=25),
+            details={"estimated_price": 3500.0},
+        )
+        db.commit.assert_awaited_once()
+
+    async def test_without_price_keeps_control_call_unchanged(self):
+        db = AsyncMock()
+        event = make_confirmed()
+        with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
+            await client_with(db).notify_assigned(event)
+        start.assert_awaited_once_with(
+            db, event.request_id, SlaStage.EXECUTION,
+            T0 + timedelta(minutes=25),
+        )
+        self.assertNotIn("details", start.await_args.kwargs)
 
 
 class NotifyEscalationTest(IsolatedAsyncioTestCase):
