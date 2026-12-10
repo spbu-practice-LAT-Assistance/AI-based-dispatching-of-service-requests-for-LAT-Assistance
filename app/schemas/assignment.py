@@ -71,16 +71,6 @@ class AssignmentResponse(BaseModel):
     attempts: list[AssignmentAttemptResponse] = Field(default_factory=list)
 
 
-class AssignmentStatus(str, enum.Enum):
-    """Статусы процесса назначения исполнителя."""
-
-    SEARCHING = "searching"
-    ASSIGNED = "assigned"
-    COMPLETED = "completed"
-    ESCALATED = "escalated"
-    CANCELLED = "cancelled"
-
-
 class RejectAttemptRequest(BaseModel):
     """Тело запроса при отказе исполнителя от предложенной заявки."""
 
