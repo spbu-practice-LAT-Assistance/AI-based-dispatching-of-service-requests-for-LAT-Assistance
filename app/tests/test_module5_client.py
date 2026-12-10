@@ -60,40 +60,24 @@ def make_escalation(**overrides):
     return EscalationEvent(**{**values, **overrides})
 
 
-class _SessionContext:
-    def __init__(self, db):
-        self._db = db
-
-    async def __aenter__(self):
-        return self._db
-
-    async def __aexit__(self, *args):
-        return False
-
-
-def client_with(db):
-    factory = lambda: _SessionContext(db)  # noqa: E731
-    return Module5ClientImpl(session_factory=factory)
-
-
 class SendOfferTest(IsolatedAsyncioTestCase):
     async def test_returns_delivery_result(self):
-        result = await client_with(AsyncMock()).send_offer(make_offer())
+        result = await Module5ClientImpl().send_offer(AsyncMock(), make_offer())
         self.assertTrue(result.delivered)
         self.assertEqual(result.channel, "log")
         self.assertTrue(result.external_message_id)
 
     async def test_includes_price_in_payload_when_present(self):
         with patch.object(module5_client, "logger") as log:
-            await client_with(AsyncMock()).send_offer(
-                make_offer(estimated_price=3500.0)
+            await Module5ClientImpl().send_offer(
+                AsyncMock(), make_offer(estimated_price=3500.0)
             )
         payload = " ".join(str(arg) for arg in log.info.call_args.args)
         self.assertIn("estimated_price=3500.00₽", payload)
 
     async def test_omits_price_when_not_provided(self):
         with patch.object(module5_client, "logger") as log:
-            await client_with(AsyncMock()).send_offer(make_offer())
+            await Module5ClientImpl().send_offer(AsyncMock(), make_offer())
         payload = " ".join(str(arg) for arg in log.info.call_args.args)
         self.assertNotIn("estimated_price", payload)
 
@@ -103,42 +87,49 @@ class NotifyAssignedTest(IsolatedAsyncioTestCase):
         db = AsyncMock()
         event = make_confirmed(estimated_arrival_minutes=25)
         with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
-            await client_with(db).notify_assigned(event)
+            await Module5ClientImpl().notify_assigned(db, event)
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
         )
-        db.commit.assert_awaited_once()
+        db.commit.assert_not_awaited()
 
     async def test_without_eta_opens_no_control(self):
         db = AsyncMock()
         event = make_confirmed(estimated_arrival_minutes=None)
         with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
-            await client_with(db).notify_assigned(event)
+            await Module5ClientImpl().notify_assigned(db, event)
         start.assert_not_awaited()
 
     async def test_with_price_passes_details_to_control(self):
         db = AsyncMock()
         event = make_confirmed(estimated_price=3500.0)
         with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
-            await client_with(db).notify_assigned(event)
+            await Module5ClientImpl().notify_assigned(db, event)
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
             details={"estimated_price": 3500.0},
         )
-        db.commit.assert_awaited_once()
+        db.commit.assert_not_awaited()
 
     async def test_without_price_keeps_control_call_unchanged(self):
         db = AsyncMock()
         event = make_confirmed()
         with patch.object(module5_client.sla_service, "start_control", new=AsyncMock()) as start:
-            await client_with(db).notify_assigned(event)
+            await Module5ClientImpl().notify_assigned(db, event)
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
         )
         self.assertNotIn("details", start.await_args.kwargs)
+
+    async def test_control_failure_raises_notification_error(self):
+        db = AsyncMock()
+        event = make_confirmed()
+        with patch.object(module5_client.sla_service, "start_control", new=AsyncMock(side_effect=RuntimeError("db down"))):
+            with self.assertRaises(module5_client.NotificationServiceError):
+                await Module5ClientImpl().notify_assigned(db, event)
 
 
 class NotifyEscalationTest(IsolatedAsyncioTestCase):
@@ -157,7 +148,7 @@ class NotifyEscalationTest(IsolatedAsyncioTestCase):
         case = AsyncMock(id=uuid.uuid4())
         event = make_escalation()
         with patch.object(module5_client.sla_service, "register_escalation", new=AsyncMock(return_value=case)) as register:
-            result = await client_with(db).notify_escalation(event)
+            result = await Module5ClientImpl().notify_escalation(db, event)
 
         kwargs = register.await_args.kwargs
         self.assertEqual(kwargs["request_id"], event.request_id)
@@ -173,4 +164,20 @@ class NotifyEscalationTest(IsolatedAsyncioTestCase):
 
         self.assertTrue(result.accepted)
         self.assertEqual(result.escalation_id, str(case.id))
-        db.commit.assert_awaited_once()
+        db.commit.assert_not_awaited()
+
+    async def test_registers_case_without_assignment_id(self):
+        db = AsyncMock()
+        case = AsyncMock(id=uuid.uuid4())
+        event = make_escalation(assignment_id=None)
+        with patch.object(module5_client.sla_service, "register_escalation", new=AsyncMock(return_value=case)) as register:
+            result = await Module5ClientImpl().notify_escalation(db, event)
+        self.assertEqual(register.await_args.kwargs["details"]["assignment_id"], "None")
+        self.assertTrue(result.accepted)
+
+    async def test_registration_failure_raises_notification_error(self):
+        db = AsyncMock()
+        event = make_escalation()
+        with patch.object(module5_client.sla_service, "register_escalation", new=AsyncMock(side_effect=RuntimeError("db down"))):
+            with self.assertRaises(module5_client.NotificationServiceError):
+                await Module5ClientImpl().notify_escalation(db, event)

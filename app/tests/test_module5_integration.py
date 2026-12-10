@@ -46,7 +46,7 @@ with isolated_settings():
 
     SELECTION_SETTINGS = Settings(
         _env_file=None,
-        SELECTION_RANKING_PROVIDER="mock",
+        SELECTION_RANKING_PROVIDER="module3",
         SELECTION_NOTIFICATION_PROVIDER="module5",
         SELECTION_ATTEMPT_TIMEOUT_SECONDS=60,
         SELECTION_WINDOW_TIMEOUT_SECONDS=240,
@@ -76,7 +76,7 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
         ))
         self.service = AssignmentService(
             self.sessions,
-            module5_client=Module5ClientImpl(self.sessions),
+            module5_client=Module5ClientImpl(),
             app_settings=SELECTION_SETTINGS,
         )
 
