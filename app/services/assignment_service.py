@@ -85,7 +85,7 @@ class DispatchOwnershipLost(AssignmentError):
 
 
 @dataclass(frozen=True)
-class _PostCommitAction:
+class _PendingM5Action:
     offer: OfferNotification | None = None
     confirmed: AssignmentConfirmedEvent | None = None
     escalation: EscalationEvent | None = None
@@ -185,9 +185,7 @@ class AssignmentService:
             with suppress(asyncio.CancelledError):
                 await heartbeat
 
-        assignment_id, action = await self._finalize_dispatch(snapshot, token, prepared)
-        if action is not None:
-            await self._execute_post_commit(action)
+        assignment_id = await self._finalize_dispatch(snapshot, token, prepared)
         if assignment_id is None:
             raise AssignmentError("dispatch_unresolved")
         return await self.get_assignment(assignment_id)
@@ -357,21 +355,22 @@ class AssignmentService:
 
     async def _finalize_dispatch(
         self, snapshot: DispatchSnapshot, token: uuid.UUID, prepared: _PreparedAssignment,
-    ) -> tuple[uuid.UUID | None, _PostCommitAction | None]:
+    ) -> uuid.UUID | None:
         async with self._sessions.begin() as db:
             request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
             self._assert_dispatch_owner(operation, token, now)
             resolved, result_id = await self._resolve_existing_dispatch(db, request, operation, token=token)
             if resolved:
-                return result_id, None
+                return result_id
             now = await database_now(db)
             self._assert_dispatch_owner(operation, token, now)
             assignment, action = await self._persist_first_assignment(db, operation, prepared, now)
+            await self._execute_m5_action(db, action)
             finished_at = await database_now(db)
             self._assert_dispatch_owner(operation, token, finished_at)
             finish(operation, DispatchState.COMPLETED, finished_at)
             log_transition(operation, "completed")
-            return assignment.id, action
+            return assignment.id
 
     @staticmethod
     def _assert_dispatch_owner(operation: DispatchOperation | None, token: uuid.UUID, now: datetime) -> None:
@@ -382,7 +381,7 @@ class AssignmentService:
 
     async def _persist_first_assignment(
         self, db: AsyncSession, operation: DispatchOperation, prepared: _PreparedAssignment, now: datetime,
-    ) -> tuple[Assignment, _PostCommitAction]:
+    ) -> tuple[Assignment, _PendingM5Action]:
         recommendation = None
         if prepared.candidates:
             recommendation = Recommendation(
@@ -417,12 +416,12 @@ class AssignmentService:
     ) -> Assignment:
         """Фиксирует согласие исполнителя и завершает подбор (dispatching -> assigned)."""
         current_time = _utc_now(now)
-        action = _PostCommitAction()
         expired_error = False
 
         async with self._sessions.begin() as db:
             assignment = await self._load_assignment_for_update(db, assignment_id)
             attempt = self._find_attempt(assignment, attempt_id)
+            action = _PendingM5Action()
 
             if attempt.status == AttemptStatus.TIMEOUT:
                 attempt.late_response_at = current_time
@@ -494,7 +493,7 @@ class AssignmentService:
                     "contractor_accepted",
                 )
 
-                action = _PostCommitAction(
+                action = _PendingM5Action(
                     confirmed=AssignmentConfirmedEvent(
                         assignment_id=assignment.id,
                         request_id=assignment.request_id,
@@ -505,7 +504,9 @@ class AssignmentService:
                     )
                 )
 
-        await self._execute_post_commit(action)
+            await db.flush()
+            await self._execute_m5_action(db, action)
+
         if expired_error:
             raise AttemptExpiredError()
         return await self.get_assignment(assignment_id)
@@ -520,12 +521,12 @@ class AssignmentService:
     ) -> Assignment:
         """Фиксирует отказ исполнителя и переводит каскад к следующему кандидату."""
         current_time = _utc_now(now)
-        action = _PostCommitAction()
         expired_error = False
 
         async with self._sessions.begin() as db:
             assignment = await self._load_assignment_for_update(db, assignment_id)
             attempt = self._find_attempt(assignment, attempt_id)
+            action = _PendingM5Action()
 
             if attempt.status == AttemptStatus.TIMEOUT:
                 attempt.late_response_at = current_time
@@ -564,7 +565,9 @@ class AssignmentService:
                     now=current_time,
                 )
 
-        await self._execute_post_commit(action)
+            await db.flush()
+            await self._execute_m5_action(db, action)
+
         if expired_error:
             raise AttemptExpiredError()
         return await self.get_assignment(assignment_id)
@@ -601,7 +604,6 @@ class AssignmentService:
 
         processed: list[uuid.UUID] = []
         for assignment_id in assignment_ids:
-            action = _PostCommitAction()
             changed = False
 
             async with self._sessions.begin() as db:
@@ -628,10 +630,11 @@ class AssignmentService:
                         tried_contractor_ids={a.contractor_id for a in assignment.attempts},
                         now=current_time,
                     )
+                    await db.flush()
+                    await self._execute_m5_action(db, action)
                     changed = True
 
             if changed:
-                await self._execute_post_commit(action)
                 processed.append(assignment_id)
 
         return processed
@@ -718,7 +721,7 @@ class AssignmentService:
         recommendation_candidates: list[RankedCandidate],
         tried_contractor_ids: set[str],
         now: datetime,
-    ) -> _PostCommitAction:
+    ) -> _PendingM5Action:
         """Создаёт следующую попытку или завершает подбор эскалацией (внутри открытой транзакции)."""
         if now >= assignment.window_expires_at:
             return await self._escalate_locked(
@@ -825,7 +828,7 @@ class AssignmentService:
             estimated_price=chosen_ranked.estimated_price,
             expires_at=attempt_expires_at,
         )
-        return _PostCommitAction(offer=offer)
+        return _PendingM5Action(offer=offer)
 
     async def _escalate_locked(
         self,
@@ -835,7 +838,7 @@ class AssignmentService:
         reason: EscalationReason,
         details: dict[str, Any],
         now: datetime,
-    ) -> _PostCommitAction:
+    ) -> _PendingM5Action:
         assignment.status = AssignmentStatus.ESCALATED
         assignment.escalation_reason = reason.value
         assignment.escalation_details = details
@@ -863,25 +866,18 @@ class AssignmentService:
             details=details,
             escalated_at=now,
         )
-        return _PostCommitAction(escalation=event)
+        return _PendingM5Action(escalation=event)
 
-    async def _execute_post_commit(self, action: _PostCommitAction) -> None:
-        event_type = "unknown"
-        assignment_id = None
-        try:
-            if action.offer is not None:
-                event_type, assignment_id = "offer", action.offer.assignment_id
-                await self._module5_client.send_offer(action.offer)
-            if action.confirmed is not None:
-                event_type, assignment_id = "confirmed", action.confirmed.assignment_id
-                await self._module5_client.notify_assigned(action.confirmed)
-            if action.escalation is not None:
-                event_type, assignment_id = "escalation", action.escalation.assignment_id
-                await self._module5_client.notify_escalation(action.escalation)
-        except Exception as exc:
-            logger.error(
-                "Ошибка события МС5 после фиксации транзакции event_type=%s assignment_id=%s error_type=%s",
-                event_type,
-                assignment_id,
-                type(exc).__name__,
-            )
+    async def _execute_m5_action(
+        self,
+        db: AsyncSession,
+        action: _PendingM5Action | None,
+    ) -> None:
+        if action is None:
+            return
+        if action.offer is not None:
+            await self._module5_client.send_offer(db, action.offer)
+        if action.confirmed is not None:
+            await self._module5_client.notify_assigned(db, action.confirmed)
+        if action.escalation is not None:
+            await self._module5_client.notify_escalation(db, action.escalation)

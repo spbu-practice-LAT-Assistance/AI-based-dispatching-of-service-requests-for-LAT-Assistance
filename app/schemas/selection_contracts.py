@@ -125,7 +125,7 @@ class AssignmentConfirmedEvent(BaseModel):
 class EscalationEvent(BaseModel):
     """Событие эскалации в МС5 при невозможности автоматического назначения."""
 
-    assignment_id: uuid.UUID
+    assignment_id: uuid.UUID | None = None
     request_id: uuid.UUID
     request_revision: int = Field(ge=1)
     reason: EscalationReason
