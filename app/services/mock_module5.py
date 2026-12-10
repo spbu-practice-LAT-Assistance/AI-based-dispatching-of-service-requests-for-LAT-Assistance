@@ -22,7 +22,7 @@ class MockModule5Client:
         self.confirmed_assignments: list[AssignmentConfirmedEvent] = []
         self.escalations: list[EscalationEvent] = []
 
-    async def send_offer(self, offer: OfferNotification) -> OfferDeliveryResult:
+    async def send_offer(self, db, offer: OfferNotification) -> OfferDeliveryResult:
         self.sent_offers.append(offer)
         message_id = f"mock-offer-{uuid.uuid4().hex[:10]}"
         logger.info(
@@ -37,7 +37,7 @@ class MockModule5Client:
             external_message_id=message_id,
         )
 
-    async def notify_assigned(self, event: AssignmentConfirmedEvent) -> None:
+    async def notify_assigned(self, db, event: AssignmentConfirmedEvent) -> None:
         self.confirmed_assignments.append(event)
         logger.info(
             "Mock MS5: подтверждено назначение request_id=%s contractor_id=%s eta_min=%s",
@@ -46,7 +46,7 @@ class MockModule5Client:
             event.estimated_arrival_minutes,
         )
 
-    async def notify_escalation(self, event: EscalationEvent) -> EscalationResult:
+    async def notify_escalation(self, db, event: EscalationEvent) -> EscalationResult:
         self.escalations.append(event)
         escalation_id = f"mock-esc-{uuid.uuid4().hex[:10]}"
         logger.warning(

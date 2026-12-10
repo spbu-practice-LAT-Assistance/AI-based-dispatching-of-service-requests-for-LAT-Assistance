@@ -27,6 +27,7 @@ class AssignmentStatus(str, enum.Enum):
     SEARCHING = "searching"
     ASSIGNED = "assigned"
     ESCALATED = "escalated"
+    COMPLETED = "completed"
     CANCELLED = "cancelled"
 
 

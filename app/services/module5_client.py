@@ -1,18 +1,19 @@
 """Реализация клиента модуля 5 по контракту Module5Client (модуль 2).
 
-Методы протокола не принимают сессию БД, поэтому реализация
-открывает собственную сессию через фабрику async_session.
+Методы протокола принимают активную сессию БД (db) первым аргументом:
+клиент работает внутри транзакции модуля 2 и не делает commit().
+Коммит остаётся на стороне модуля 2 — при сбое модуля 5 вся
+транзакция подбора откатывается, рассинхрон статусов невозможен.
 """
 
 from __future__ import annotations
 
 import logging
 import uuid
-from datetime import timedelta, timezone
+from datetime import timedelta
 
-from sqlalchemy.ext.asyncio import async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncSession
 
-from database import async_session
 from models.sla_case import SlaStage, SlaViolationReason
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
@@ -38,12 +39,14 @@ REASON_MAP: dict[EscalationReason, SlaViolationReason] = {
 
 
 class Module5ClientImpl:
-    """Клиент модуля 5 для модуля 2: офферы, подтверждения, эскалации."""
+    """Клиент модуля 5 для модуля 2: офферы, подтверждения, эскалации.
 
-    def __init__(self, session_factory: async_sessionmaker = async_session) -> None:
-        self._sessions = session_factory
+    Работает в переданной транзакции модуля 2: собственной сессии
+    и commit() у методов нет, исключения пробрасываются наружу,
+    чтобы модуль 2 откатил всю транзакцию подбора.
+    """
 
-    async def send_offer(self, offer: OfferNotification) -> OfferDeliveryResult:
+    async def send_offer(self, db: AsyncSession, offer: OfferNotification) -> OfferDeliveryResult:
         """Доставляет оффер исполнителю.
 
         Реального канала доставки в MVP нет: оффер фиксируется в журнале,
@@ -71,7 +74,7 @@ class Module5ClientImpl:
             external_message_id=message_id,
         )
 
-    async def notify_assigned(self, event: AssignmentConfirmedEvent) -> None:
+    async def notify_assigned(self, db: AsyncSession, event: AssignmentConfirmedEvent) -> None:
         """Запускает SLA-контроль исполнения: дедлайн = assigned_at + ETA прибытия.
 
         Без ETA контроль не открывается: контролировать нечего.
@@ -92,17 +95,15 @@ class Module5ClientImpl:
             else None
         )
         try:
-            async with self._sessions() as db:
-                if details is not None:
-                    await sla_service.start_control(
-                        db, event.request_id, SlaStage.EXECUTION, deadline,
-                        details=details,
-                    )
-                else:
-                    await sla_service.start_control(
-                        db, event.request_id, SlaStage.EXECUTION, deadline,
-                    )
-                await db.commit()
+            if details is not None:
+                await sla_service.start_control(
+                    db, event.request_id, SlaStage.EXECUTION, deadline,
+                    details=details,
+                )
+            else:
+                await sla_service.start_control(
+                    db, event.request_id, SlaStage.EXECUTION, deadline,
+                )
         except Exception as exc:
             raise NotificationServiceError(
                 f"МС5: не удалось открыть контроль исполнения "
@@ -120,7 +121,7 @@ class Module5ClientImpl:
             price_note,
         )
 
-    async def notify_escalation(self, event: EscalationEvent) -> EscalationResult:
+    async def notify_escalation(self, db: AsyncSession, event: EscalationEvent) -> EscalationResult:
         """Регистрирует эскалацию и возвращает подтверждение с идентификатором случая."""
         reason = REASON_MAP[event.reason]
         details = {
@@ -131,17 +132,15 @@ class Module5ClientImpl:
             **event.details,
         }
         try:
-            async with self._sessions() as db:
-                case = await sla_service.register_escalation(
-                    db,
-                    request_id=event.request_id,
-                    stage=SlaStage.ASSIGNMENT,
-                    deadline=event.escalated_at,
-                    reason=reason,
-                    details=details,
-                    now=event.escalated_at,
-                )
-                await db.commit()
+            case = await sla_service.register_escalation(
+                db,
+                request_id=event.request_id,
+                stage=SlaStage.ASSIGNMENT,
+                deadline=event.escalated_at,
+                reason=reason,
+                details=details,
+                now=event.escalated_at,
+            )
         except Exception as exc:
             raise NotificationServiceError(
                 f"МС5: не удалось зарегистрировать эскалацию "
