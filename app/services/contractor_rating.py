@@ -24,7 +24,8 @@ class RatingPolicy:
     deadline_weight: float = 1.0
     outcome_weight: float = 1.0
     max_proximity_bonus: float = 20.0
-    rules_version: str = "rating-v1"
+    rules_version: str = "rating-v2"
+    max_price_bonus: float = 20.0
 
 
 def _mean(values: list[float]) -> float | None:
@@ -97,6 +98,17 @@ def proximity_bonus(duration_seconds: float, fastest_seconds: float, slowest_sec
         return max_bonus
     ratio = (slowest_seconds - duration_seconds) / (slowest_seconds - fastest_seconds)
     return round(max_bonus * max(0.0, min(1.0, ratio)), 2)
+
+
+def estimate_execution_price(candidate: RatingCandidate, plan: RoutePlan) -> float | None:
+    if (
+        candidate.base_price is None or candidate.price_per_minute is None
+        or plan.approach is None or plan.tow is None
+    ):
+        return None
+    # в общую стоимость входит подача и перевозка (оба плеча)
+    travel_minutes = (plan.approach.duration_seconds + plan.tow.duration_seconds) / 60.0
+    return round(candidate.base_price + candidate.price_per_minute * travel_minutes, 2)
 
 
 class ContractorRatingService:
@@ -179,7 +191,7 @@ class ContractorRatingService:
     async def rank(
         self, snapshot: DispatchSnapshot, candidates: Sequence[RatingCandidate],
     ) -> RatingResult:
-        """Ранжирует переданную модулем 2 технику по истории и ETA до подачи"""
+        """Ранжирует переданную модулем 2 технику по истории, ETA до подачи и стоимости"""
         version = self.policy.rules_version
         if not candidates:
             return RatingResult(status=RouteStatus.NO_ROUTE, reason="no_candidates", rules_version=version)
@@ -189,7 +201,7 @@ class ContractorRatingService:
         plans = [await self.routing.plan_for_dispatch(snapshot, candidate.truck) for candidate in candidates]
         pairs = zip(candidates, plans, strict=True)
         eligible = [
-            (candidate, plan.approach.duration_seconds)
+            (candidate, plan.approach.duration_seconds, estimate_execution_price(candidate, plan))
             for candidate, plan in pairs
             if plan.status == RouteStatus.OK and plan.approach is not None
         ]
@@ -207,30 +219,32 @@ class ContractorRatingService:
                 status=RouteStatus.PROVIDER_ERROR, reason="invalid_provider_response", rules_version=version,
             )
 
-        contractor_ids = {candidate.contractor_id for candidate, _ in eligible}
+        contractor_ids = {candidate.contractor_id for candidate, _, _ in eligible}
         result = await self.session.execute(
             select(ContractorRating).where(ContractorRating.contractor_id.in_(contractor_ids))
         )
         scores = {rating.contractor_id: rating.score for rating in result.scalars()}
-        fastest = min(eta for _, eta in eligible)
-        slowest = max(eta for _, eta in eligible)
-        scored = [
-            (
-                candidate,
-                eta,
-                round(scores.get(candidate.contractor_id, self.policy.neutral_score)
-                      + proximity_bonus(eta, fastest, slowest, self.policy.max_proximity_bonus), 2),
-            )
-            for candidate, eta in eligible
-        ]
+        fastest = min(eta for _, eta, _ in eligible)
+        slowest = max(eta for _, eta, _ in eligible)
+        known_prices = [price for _, _, price in eligible if price is not None]
+        cheapest = min(known_prices, default=0.0)
+        most_expensive = max(known_prices, default=0.0)
+        scored = []
+        for candidate, eta, price in eligible:
+            price_bonus = 0.0
+            if price is not None and cheapest < most_expensive:
+                price_bonus = proximity_bonus(price, cheapest, most_expensive, self.policy.max_price_bonus)
+            historical_score = scores.get(candidate.contractor_id, self.policy.neutral_score)
+            eta_bonus = proximity_bonus(eta, fastest, slowest, self.policy.max_proximity_bonus)
+            scored.append((candidate, eta, round(historical_score + eta_bonus + price_bonus, 2), price))
         scored.sort(key=lambda entry: (-entry[2], entry[1], entry[0].contractor_id, (entry[0].truck_id or "")))
         return RatingResult(
             status=RouteStatus.OK, rules_version=version,
             ranked_candidates=[
                 RankedCandidate(
                     contractor_id=candidate.contractor_id, truck_id=candidate.truck_id,
-                    rank=rank, score=score, eta_to_pickup_seconds=eta,
+                    rank=rank, score=score, eta_to_pickup_seconds=eta, estimated_price=price,
                 )
-                for rank, (candidate, eta, score) in enumerate(scored, start=1)
+                for rank, (candidate, eta, score, price) in enumerate(scored, start=1)
             ],
         )

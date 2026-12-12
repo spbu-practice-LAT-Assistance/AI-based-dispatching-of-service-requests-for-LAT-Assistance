@@ -64,7 +64,7 @@ class DispatchSnapshot:
     revision: int
     validated_revision: int
     status: Literal[RequestStatus.DISPATCHING]
-    service_type: Literal["towing"]
+    service_type: str
     city: str
     location_address: str = field(repr=False)
     destination_address: str = field(repr=False)

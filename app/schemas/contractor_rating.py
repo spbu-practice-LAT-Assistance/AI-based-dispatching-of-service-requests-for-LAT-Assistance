@@ -17,6 +17,8 @@ class RatingCandidate(BaseModel):
     contractor_id: str
     truck_id: str | None = None
     truck: TowTruck
+    base_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
+    price_per_minute: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class RankedCandidate(BaseModel):
@@ -25,6 +27,7 @@ class RankedCandidate(BaseModel):
     rank: int
     score: float
     eta_to_pickup_seconds: float
+    estimated_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
 class RatingResult(BaseModel):

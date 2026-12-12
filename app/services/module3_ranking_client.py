@@ -20,15 +20,12 @@ class Module3RankingClient:
         self.sessions = sessions
 
     async def rank_candidates(self, payload: RankingRequest) -> RankingResponse:
-        if payload.service_type != "towing":
-            raise RankingServiceError("unsupported_service_type")
-
         snapshot = DispatchSnapshot(
             id=payload.request_id,
             revision=payload.request_revision,
             validated_revision=payload.request_revision,
             status=RequestStatus.DISPATCHING,
-            service_type="towing",
+            service_type=payload.service_type,
             city=payload.city,
             location_address=payload.location_address,
             destination_address=payload.destination_address,
@@ -58,7 +55,12 @@ class Module3RankingClient:
                         )
                     except ValidationError:
                         continue
-                    candidates.append(RatingCandidate(contractor_id=record.id, truck=truck))
+                    candidates.append(RatingCandidate(
+                        contractor_id=record.id,
+                        truck=truck,
+                        base_price=candidate.base_price,
+                        price_per_minute=candidate.price_per_minute,
+                    ))
 
         async with self.sessions() as db:
             service = ContractorRatingService(db)
@@ -83,6 +85,9 @@ class Module3RankingClient:
                     score=item.score,
                     eta_to_pickup_seconds=item.eta_to_pickup_seconds,
                     distance_km=incoming[item.contractor_id].straight_line_distance_km,
+                    base_price=incoming[item.contractor_id].base_price,
+                    price_per_minute=incoming[item.contractor_id].price_per_minute,
+                    estimated_price=item.estimated_price,
                 )
                 for item in result.ranked_candidates
             ],
