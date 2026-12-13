@@ -27,8 +27,20 @@ from services.assignment_service import AssignmentService
 from services.dispatch_recovery import DispatchRecovery
 from services import clarification as clarification_service
 from services import sla as sla_service
+from services.selection_contracts import NotificationServiceError, failure_category
 
+logger = logging.getLogger(__name__)
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
+
+
+def _log_operational_failure(boundary: str, exc: Exception) -> None:
+    notification = exc if isinstance(exc, NotificationServiceError) else None
+    logger.error(
+        "%s failed category=%s code=%s stage=%s request_id=%s assignment_id=%s revision=%s",
+        boundary, failure_category(exc), notification.code if notification else None,
+        notification.stage if notification else None, notification.request_id if notification else None,
+        notification.assignment_id if notification else None, notification.revision if notification else None,
+    )
 
 
 async def _assignment_timeout_watcher() -> None:
@@ -37,13 +49,13 @@ async def _assignment_timeout_watcher() -> None:
     while True:
         try:
             await asyncio.sleep(TIMEOUT_POLL_INTERVAL_SECONDS)
-            await service.process_expired_attempts()
+            processed = await service.process_expired_attempts()
+            if processed:
+                logger.info("assignment_timeout processed assignment_ids=%s", processed)
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logging.getLogger(__name__).exception(
-                "Ошибка фоновой обработки тайм-аутов назначений"
-            )
+        except Exception as exc:
+            _log_operational_failure("assignment_timeout", exc)
 
 
 async def _sla_overdue_watcher() -> None:
@@ -51,25 +63,17 @@ async def _sla_overdue_watcher() -> None:
     while True:
         try:
             await asyncio.sleep(settings.SLA_OVERDUE_CHECK_INTERVAL_SECONDS)
-            async with database.async_session() as db:
-                violated = await sla_service.mark_overdue_violations(
-                    db, sla_service.utcnow()
+            violated = await sla_service.process_execution_overdue(database.async_session, sla_service.utcnow())
+            if violated:
+                logger.warning(
+                    "МС5: зафиксирована просрочка SLA (execution_overdue), "
+                    "случаи на ручной разбор оператору: %s",
+                    [str(case_id) for case_id in violated],
                 )
-                if violated:
-                    await db.commit()
-                    logging.getLogger(__name__).warning(
-                        "МС5: зафиксирована просрочка SLA (execution_overdue), "
-                        "случаи на ручной разбор оператору: %s",
-                        [str(case.id) for case in violated],
-                    )
-                else:
-                    await db.rollback()
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logging.getLogger(__name__).exception(
-                "Ошибка фоновой проверки просрочки SLA"
-            )
+        except Exception as exc:
+            _log_operational_failure("execution_sla_overdue", exc)
 
 
 async def _clarification_watcher() -> None:
@@ -77,35 +81,24 @@ async def _clarification_watcher() -> None:
     while True:
         try:
             await asyncio.sleep(settings.CLARIFICATION_CHECK_INTERVAL_SECONDS)
-            async with database.async_session() as db:
-                now = sla_service.utcnow()
-                started = await clarification_service.process_pending(
-                    db, now, settings.CLARIFICATION_WAIT_SECONDS
+            started, outcome = await clarification_service.process_clarifications(
+                database.async_session,
+                now=sla_service.utcnow(),
+                wait_seconds=settings.CLARIFICATION_WAIT_SECONDS,
+                max_notices=settings.CLARIFICATION_MAX_NOTICES,
+            )
+            if started or outcome["repeated"] or outcome["escalated"]:
+                logger.info(
+                    "МС5: уточнения у заказчиков — новых: %s, повторных: %s, "
+                    "эскалаций оператору: %s",
+                    len(started),
+                    len(outcome["repeated"]),
+                    len(outcome["escalated"]),
                 )
-                outcome = await clarification_service.process_overdue(
-                    db,
-                    now=now,
-                    wait_seconds=settings.CLARIFICATION_WAIT_SECONDS,
-                    max_notices=settings.CLARIFICATION_MAX_NOTICES,
-                )
-                handled = started + outcome["repeated"] + outcome["escalated"]
-                if handled:
-                    await db.commit()
-                    logging.getLogger(__name__).info(
-                        "МС5: уточнения у заказчиков — новых: %s, повторных: %s, "
-                        "эскалаций оператору: %s",
-                        len(started),
-                        len(outcome["repeated"]),
-                        len(outcome["escalated"]),
-                    )
-                else:
-                    await db.rollback()
         except asyncio.CancelledError:
             raise
-        except Exception:
-            logging.getLogger(__name__).exception(
-                "Ошибка фоновой обработки уточнений у заказчиков"
-            )
+        except Exception as exc:
+            _log_operational_failure("clarification", exc)
 
 
 @asynccontextmanager
@@ -172,6 +165,12 @@ async def request_validation_error(request: Request, exc: RequestValidationError
 async def response_validation_error(request: Request, exc: ResponseValidationError) -> Response:
     logging.getLogger(__name__).error("Некорректная схема ответа API")
     return JSONResponse({"detail": "invalid_response"}, status_code=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+@app.exception_handler(NotificationServiceError)
+async def notification_error(request: Request, exc: NotificationServiceError) -> Response:
+    _log_operational_failure("http_notification", exc)
+    return PlainTextResponse("Internal Server Error", status_code=500)
 
 
 @app.exception_handler(DBAPIError)

@@ -6,6 +6,7 @@ from typing import Any
 
 from sqlalchemy import (
     DateTime,
+    Enum,
     Float,
     ForeignKey,
     Integer,
@@ -29,6 +30,12 @@ class AssignmentStatus(str, enum.Enum):
     ESCALATED = "escalated"
     COMPLETED = "completed"
     CANCELLED = "cancelled"
+
+
+class ReservationState(str, enum.Enum):
+    UNKNOWN = "unknown"
+    RESERVED = "reserved"
+    RELEASED = "released"
 
 
 class AttemptStatus(str, enum.Enum):
@@ -129,6 +136,19 @@ class Assignment(Base):
         String(64),
         ForeignKey("contractors.id", ondelete="SET NULL"),
         nullable=True,
+    )
+    reservation_state: Mapped[ReservationState] = mapped_column(
+        Enum(
+            ReservationState,
+            name="ck_assignments_reservation_state",
+            native_enum=False,
+            create_constraint=True,
+            length=8,
+            values_callable=lambda members: [member.value for member in members],
+        ),
+        nullable=False,
+        default=ReservationState.UNKNOWN,
+        server_default=ReservationState.UNKNOWN.value,
     )
     assigned_truck_id: Mapped[str | None] = mapped_column(String(100), nullable=True)
     assigned_price: Mapped[Decimal | None] = mapped_column(

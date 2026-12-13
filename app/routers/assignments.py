@@ -98,7 +98,7 @@ async def reject_attempt(
 async def process_timeouts(
     service: AssignmentService = Depends(get_assignment_service),
 ) -> ProcessTimeoutsResponse:
-    processed_ids = await service.process_expired_attempts()
+    processed_ids = await service.process_expired_attempts(isolate_item_failures=False)
     return ProcessTimeoutsResponse(
         processed_count=len(processed_ids),
         processed_assignment_ids=processed_ids,

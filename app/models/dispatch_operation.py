@@ -17,6 +17,16 @@ class DispatchOperationStatus(StrEnum):
     MANUAL_REVIEW = "manual_review"
 
 
+class DispatchFailureCode(StrEnum):
+    PREPARATION = "preparation_error"
+    TEMPORARY_PREPARATION = "temporary_preparation_error"
+    SEND_OFFER = "module5_send_offer_failed"
+    NOTIFY_ASSIGNED = "module5_notify_assigned_failed"
+    NOTIFY_ESCALATION = "module5_notify_escalation_failed"
+    FINALIZE_PERSISTENCE = "dispatch_finalize_persistence_failed"
+    FINALIZE_COMMIT = "dispatch_finalize_commit_failed"
+
+
 class DispatchOperation(Base):
     """Операция передачи одной ревизии заявки в устойчивый каскад."""
 
@@ -67,3 +77,4 @@ class DispatchOperation(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     last_error_code: Mapped[str | None] = mapped_column(String(64))
+    last_failure_code: Mapped[str | None] = mapped_column(String(64))

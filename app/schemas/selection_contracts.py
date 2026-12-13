@@ -7,6 +7,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field
 
+from schemas.contractor_rating import RankingDiagnostics
+
 
 class EscalationReason(StrEnum):
     """Причины эскалации подбора в модуль 5."""
@@ -79,6 +81,7 @@ class RankingResponse(BaseModel):
 
     rules_version: str
     candidates: list[RankedCandidate] = Field(default_factory=list)
+    diagnostics: RankingDiagnostics | None = None
 
 
 # --- Контракт МС2 -> МС5 (офферы, подтверждения и эскалации) ---

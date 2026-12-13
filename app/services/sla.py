@@ -6,14 +6,20 @@
 после перезапуска приложения без таймеров в памяти.
 """
 
+import logging
 from datetime import datetime, timezone
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
-from sqlalchemy import select, update
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy import ColumnElement, select, update
+from sqlalchemy.exc import DBAPIError
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
+from services.dispatch_operations import lock_request
+from services.worker_items import is_local_database_failure
+
+logger = logging.getLogger(__name__)
 
 
 def utcnow() -> datetime:
@@ -31,10 +37,18 @@ def is_overdue(case: SlaCase, now: datetime) -> bool:
     return now > case.deadline
 
 
-async def _latest_open_case(db: AsyncSession, request_id: UUID) -> SlaCase | None:
+async def _latest_open_case(
+    db: AsyncSession, request_id: UUID, stage: SlaStage, *criteria: ColumnElement[bool],
+) -> SlaCase | None:
     result = await db.scalars(
         select(SlaCase)
-        .where(SlaCase.request_id == request_id, SlaCase.state == SlaCaseState.OPEN)
+        .where(
+            SlaCase.request_id == request_id,
+            SlaCase.stage == stage,
+            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.violation_reason.is_distinct_from(SlaViolationReason.NEEDS_CLARIFICATION),
+            *criteria,
+        )
         .order_by(SlaCase.created_at.desc())
         .limit(1)
     )
@@ -47,15 +61,21 @@ async def start_control(
     stage: SlaStage,
     deadline: datetime,
     details: dict[str, Any] | None = None,
+    *,
+    assignment_id: UUID | None = None,
 ) -> SlaCase:
-    """Фиксирует начало контроля срока: дедлайн передаёт модуль 2.
+    """Открывает контроль этапа с дедлайном от модуля 2.
 
-    Повторный вызов для той же заявки возвращает уже открытый случай
-    вместо создания дубликата. Параметр details позволяет сохранить
-    контекст контроля (например, согласованную стоимость заказа)
-    в деталях случая; у уже открытого случая детали не меняются.
+    Повторный запуск того же этапа и контекста исполнения сохраняет
+    существующие детали и срок. Назначение передаётся событием МС2.
     """
-    existing = await _latest_open_case(db, request_id)
+    criteria = [SlaCase.violation_reason.is_(None)]
+    if stage == SlaStage.EXECUTION:
+        assigned = str(assignment_id) if assignment_id is not None else None
+        criteria.append(SlaCase.details["assignment_id"].astext.is_not_distinct_from(assigned))
+        if assigned is not None:
+            details = {**(details or {}), "assignment_id": assigned}
+    existing = await _latest_open_case(db, request_id, stage, *criteria)
     if existing is not None:
         return existing
     case = SlaCase(
@@ -71,7 +91,7 @@ async def start_control(
 
 async def close_control(db: AsyncSession, request_id: UUID, now: datetime) -> SlaCase:
     """Закрывает контроль при успешном назначении без нарушения."""
-    case = await _latest_open_case(db, request_id)
+    case = await _latest_open_case(db, request_id, SlaStage.ASSIGNMENT)
     if case is None:
         raise LookupError(f"Нет открытого SLA-случая для заявки {request_id}")
     case.state = SlaCaseState.RESOLVED
@@ -106,6 +126,7 @@ async def register_escalation(
     if existing is not None:
         return existing
     case = SlaCase(
+        id=uuid4(),
         request_id=request_id,
         stage=stage,
         state=SlaCaseState.ESCALATED,
@@ -136,48 +157,69 @@ async def fetch_overdue_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
     return list(result)
 
 
-async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCase]:
-    """Фиксирует просрочку открытых случаев ровно один раз (модуль 5).
-
-    Перевод OPEN -> VIOLATED выполняется атомарным условным UPDATE:
-    при гонке с завершением услуги (/complete) нарушение фиксирует только
-    тот обработчик, который первым сменил состояние; проигравший запрос
-    получает ноль строк и ничего не записывает. Исходный дедлайн
-    сохраняется, повторная обработка просроченного случая невозможна,
-    потому что выборка берёт только OPEN-случаи. Случаи ожидания ответа
-    заказчика (violation_reason задан на открытом случае) не трогаются:
-    ими занимается services.clarification. Нарушенный случай получает
-    причину execution_overdue и доступен оператору в очереди эскалаций
-    (ручной разбор, без автоматической отмены назначения). Коммит остаётся
-    на вызывающей стороне. Граница согласована с модулем 2: нарушение
-    фиксируется строго после дедлайна.
-    """
-    result = await db.scalars(
-        select(SlaCase)
-        .where(
-            SlaCase.state == SlaCaseState.OPEN,
-            SlaCase.violation_reason.is_(None),
-            SlaCase.deadline < now,
-        )
-        .order_by(SlaCase.deadline)
+def _execution_overdue(now: datetime) -> tuple[ColumnElement[bool], ...]:
+    return (
+        SlaCase.stage == SlaStage.EXECUTION,
+        SlaCase.state == SlaCaseState.OPEN,
+        SlaCase.violation_reason.is_(None),
+        SlaCase.deadline < now,
     )
-    cases = list(result)
-    violated: list[SlaCase] = []
-    for case in cases:
-        result = await db.execute(
-            update(SlaCase)
-            .where(SlaCase.id == case.id, SlaCase.state == SlaCaseState.OPEN)
-            .values(
-                state=SlaCaseState.VIOLATED,
-                violation_reason=SlaViolationReason.EXECUTION_OVERDUE,
-            )
-            .returning(SlaCase)
+
+
+async def _execution_overdue_ids(db: AsyncSession, now: datetime) -> list[UUID]:
+    return list(await db.scalars(
+        select(SlaCase.id).where(*_execution_overdue(now)).order_by(SlaCase.deadline, SlaCase.id)
+    ))
+
+
+async def _mark_execution_overdue(db: AsyncSession, case_id: UUID, now: datetime) -> SlaCase | None:
+    result = await db.execute(
+        update(SlaCase)
+        .where(SlaCase.id == case_id, *_execution_overdue(now))
+        .values(
+            state=SlaCaseState.VIOLATED,
+            violation_reason=SlaViolationReason.EXECUTION_OVERDUE,
         )
-        updated = result.scalar_one_or_none()
+        .returning(SlaCase)
+        .execution_options(populate_existing=True)
+    )
+    return result.scalar_one_or_none()
+
+
+async def mark_overdue_violations(db: AsyncSession, now: datetime) -> list[SlaCase]:
+    """Фиксирует просрочку исполнения в транзакции вызывающей стороны."""
+    cases = await db.scalars(
+        select(SlaCase).where(*_execution_overdue(now)).order_by(SlaCase.deadline, SlaCase.id)
+    )
+    violated = []
+    for case in cases:
+        updated = await _mark_execution_overdue(db, case.id, now)
         if updated is not None:
             updated.state = SlaCaseState.VIOLATED
             updated.violation_reason = SlaViolationReason.EXECUTION_OVERDUE
             violated.append(updated)
+    return violated
+
+
+async def process_execution_overdue(
+    sessions: async_sessionmaker[AsyncSession], now: datetime,
+) -> list[UUID]:
+    """Фиксирует просрочку исполнения в отдельной транзакции каждого случая."""
+    async with sessions() as db:
+        case_ids = await _execution_overdue_ids(db, now)
+
+    violated = []
+    for case_id in case_ids:
+        try:
+            async with sessions.begin() as db:
+                updated = await _mark_execution_overdue(db, case_id, now)
+        except DBAPIError as exc:
+            if not is_local_database_failure(exc):
+                raise
+            logger.error("execution_sla_overdue failed category=database case_id=%s", case_id)
+            continue
+        if updated is not None:
+            violated.append(case_id)
     return violated
 
 
@@ -189,29 +231,37 @@ def deadline_met(case: SlaCase, completed_at: datetime) -> bool:
 async def complete_execution(
     db: AsyncSession,
     request_id: UUID,
+    assignment_id: UUID,
     completed_at: datetime,
 ) -> SlaCase:
-    """Закрывает контроль исполнения при завершении заявки исполнителем.
-
-    Контроль исполнения открывается событием AssignmentConfirmedEvent
-    (стадия EXECUTION). Повторное завершение уже закрытого контроля
-    отклоняется: повторный вызов защищён от дублирования рейтинга.
-    """
-    result = await db.scalars(
-        select(SlaCase)
-        .where(
-            SlaCase.request_id == request_id,
-            SlaCase.state == SlaCaseState.OPEN,
-            SlaCase.stage == SlaStage.EXECUTION,
-        )
-        .order_by(SlaCase.created_at.desc())
-        .limit(1)
+    """Закрывает единственный открытый контроль конкретного назначения."""
+    context = (
+        SlaCase.request_id == request_id,
+        SlaCase.stage == SlaStage.EXECUTION,
+        SlaCase.details["assignment_id"].astext == str(assignment_id),
     )
-    case = result.first()
+    ids = (await db.scalars(select(SlaCase.id).where(
+        *context,
+        SlaCase.violation_reason.is_(None)
+        | (SlaCase.violation_reason == SlaViolationReason.EXECUTION_OVERDUE),
+    ).limit(2))).all()
+    if len(ids) != 1:
+        raise LookupError("execution_sla_unavailable")
+
+    case = (await db.execute(
+        update(SlaCase)
+        .where(
+            SlaCase.id == ids[0],
+            *context,
+            SlaCase.violation_reason.is_(None),
+            SlaCase.state == SlaCaseState.OPEN,
+        )
+        .values(state=SlaCaseState.RESOLVED, closed_at=completed_at)
+        .returning(SlaCase)
+        .execution_options(synchronize_session=False, populate_existing=True)
+    )).scalar_one_or_none()
     if case is None:
-        raise LookupError(f"Нет открытого контроля исполнения для заявки {request_id}")
-    case.state = SlaCaseState.RESOLVED
-    case.closed_at = completed_at
+        raise LookupError("execution_sla_unavailable")
     return case
 
 
@@ -246,6 +296,14 @@ async def resolve_case(db: AsyncSession, case_id: UUID, *, now: datetime) -> Sla
     либо None, если случай не найден или уже закрыт — различие решает
     вызывающая сторона отдельной выборкой. Коммит на вызывающей стороне.
     """
+    request_id = await db.scalar(select(SlaCase.request_id).where(
+        SlaCase.id == case_id,
+        SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION,
+    ))
+    if request_id is not None:
+        # Claim и watcher используют тот же порядок request → SLA.
+        await lock_request(db, request_id)
+
     result = await db.execute(
         update(SlaCase)
         .where(

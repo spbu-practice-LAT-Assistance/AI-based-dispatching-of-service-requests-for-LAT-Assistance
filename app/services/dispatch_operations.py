@@ -11,7 +11,7 @@ from config import Settings
 from models.assignment import Assignment, Recommendation
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as State
 from models.request import ServiceRequest
-from models.sla_case import SlaCase
+from models.sla_case import SlaCase, SlaViolationReason
 
 logger = logging.getLogger(__name__)
 ACTIVE_STATES = (State.RUNNING, State.PENDING)
@@ -23,7 +23,10 @@ async def database_now(db: AsyncSession) -> datetime:
 
 
 async def lock_request(db: AsyncSession, request_id: uuid.UUID) -> ServiceRequest | None:
-    return await db.scalar(select(ServiceRequest).where(ServiceRequest.id == request_id).with_for_update())
+    return await db.scalar(
+        select(ServiceRequest).where(ServiceRequest.id == request_id)
+        .with_for_update().execution_options(populate_existing=True)
+    )
 
 
 async def lock_operation(db: AsyncSession, request_id: uuid.UUID, revision: int) -> DispatchOperation | None:
@@ -43,7 +46,11 @@ async def has_dispatch_records(db: AsyncSession, request_id: uuid.UUID) -> bool:
     return bool(await db.scalar(select(
         exists().where(Assignment.request_id == request_id)
         | exists().where(Recommendation.request_id == request_id)
-        | exists().where(SlaCase.request_id == request_id)
+        | exists().where(
+            SlaCase.request_id == request_id,
+            # NULL and any other reason remain conservative dispatch evidence.
+            SlaCase.violation_reason.is_distinct_from(SlaViolationReason.NEEDS_CLARIFICATION),
+        )
     )))
 
 
@@ -102,6 +109,8 @@ def finish(operation: DispatchOperation, state: State, now: datetime, code: str 
     operation.completed_at = now
     operation.updated_at = now
     operation.last_error_code = code
+    if state == State.COMPLETED:
+        operation.last_failure_code = None
 
 
 def schedule_retry(operation: DispatchOperation, now: datetime, retry_at: datetime, code: str) -> None:

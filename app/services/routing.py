@@ -48,8 +48,8 @@ class RoutingService:
     ) -> RoutePlan:
         """Evaluate one candidate already checked for equipment and availability by Module 2."""
         return await self.plan(RoutingRequest(
-            pickup=_stored_point(snapshot.location_lat, snapshot.location_lon),
-            destination=_stored_point(snapshot.destination_lat, snapshot.destination_lon),
+            pickup=RoutePoint.from_stored(snapshot.location_lat, snapshot.location_lon),
+            destination=RoutePoint.from_stored(snapshot.destination_lat, snapshot.destination_lon),
             truck=truck,
             loading_duration_seconds=loading_duration_seconds,
         ))
@@ -85,13 +85,6 @@ class RoutingService:
             status=RouteStatus.OK, provider=self._router.name, approach=approach,
             tow=RouteLeg(**estimate.model_dump(), profile=loaded),
         )
-
-
-def _stored_point(latitude: float | None, longitude: float | None) -> RoutePoint | None:
-    try:
-        return RoutePoint(latitude=latitude, longitude=longitude)
-    except ValidationError:
-        return None
 
 
 class MockRouter:

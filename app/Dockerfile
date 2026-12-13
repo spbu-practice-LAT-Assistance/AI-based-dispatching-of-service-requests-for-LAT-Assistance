@@ -12,6 +12,5 @@ RUN pixi install --locked
 # Copy application source code
 COPY . .
 
-# Run application using Pixi environment
-# Run migrations, seed contractors/prices, and start application
-CMD ["sh", "-ec", "pixi run --locked alembic upgrade head && pixi run --locked python seed_contractors.py && exec pixi run --locked start"]
+# Apply schema migrations and optional synthetic bootstrap before starting the container.
+CMD ["pixi", "run", "--locked", "start"]

@@ -91,6 +91,7 @@ class NotifyAssignedTest(IsolatedAsyncioTestCase):
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
+            assignment_id=event.assignment_id,
         )
         db.commit.assert_not_awaited()
 
@@ -109,6 +110,7 @@ class NotifyAssignedTest(IsolatedAsyncioTestCase):
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
+            assignment_id=event.assignment_id,
             details={"estimated_price": 3500.0},
         )
         db.commit.assert_not_awaited()
@@ -121,6 +123,7 @@ class NotifyAssignedTest(IsolatedAsyncioTestCase):
         start.assert_awaited_once_with(
             db, event.request_id, SlaStage.EXECUTION,
             T0 + timedelta(minutes=25),
+            assignment_id=event.assignment_id,
         )
         self.assertNotIn("details", start.await_args.kwargs)
 

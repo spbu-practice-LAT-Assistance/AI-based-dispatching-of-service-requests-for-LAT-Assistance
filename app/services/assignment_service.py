@@ -22,9 +22,10 @@ from models.assignment import (
     AssignmentStatus,
     AttemptStatus,
     Recommendation,
+    ReservationState,
 )
 from models.contractor import Contractor
-from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as DispatchState
+from models.dispatch_operation import DispatchFailureCode, DispatchOperation, DispatchOperationStatus as DispatchState
 from models.request import RequestStatus, ServiceRequest
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
@@ -34,6 +35,7 @@ from schemas.selection_contracts import (
     RankedCandidate,
 )
 from services.candidate_filter import build_ranking_request, select_candidates
+from services.contractor_identity import assignment_contractor_uuid
 from services.dispatch_operations import (
     ACTIVE_STATES, acquire, bound_lock_wait, database_now, existing_result, finish, lock_operation, lock_request,
     log_transition, owns, preparation_remaining, schedule_retry,
@@ -43,10 +45,16 @@ from services.request_dispatch import (
 )
 from services.request_history import record_status_transition
 from services.selection_contracts import (
+    FailureCategory,
     Module5Client,
+    NotificationServiceError,
+    NotificationStage,
     RankingClient,
+    RankingServiceError,
+    failure_category,
 )
 from services.selection_factory import create_module5_client, create_ranking_client
+from services.worker_items import is_local_database_failure
 
 logger = logging.getLogger(__name__)
 
@@ -116,13 +124,6 @@ def _utc_now(now: datetime | None = None) -> datetime:
     return now
 
 
-def _parse_uuid_or_none(value: str) -> uuid.UUID | None:
-    try:
-        return uuid.UUID(value)
-    except (ValueError, TypeError):
-        return None
-
-
 def _to_decimal_or_none(value: float | Decimal | None) -> Decimal | None:
     if value is None:
         return None
@@ -149,7 +150,7 @@ class AssignmentService:
         self._sessions = sessions
         self._settings = app_settings
         self._dispatch_service = RequestDispatchService(sessions, app_settings)
-        self._ranking_client = ranking_client or create_ranking_client(app_settings)
+        self._ranking_client = ranking_client or create_ranking_client(app_settings, sessions=sessions)
         self._module5_client = module5_client or create_module5_client(app_settings)
 
     async def start_assignment(self, request_id: uuid.UUID) -> Assignment:
@@ -303,7 +304,11 @@ class AssignmentService:
             if not owns(operation, token, now):
                 return None
             delay = min(2 ** (operation.attempt_count - 1), 8)
-            if not _temporary_preparation_failure(exc):
+            temporary = _temporary_preparation_failure(exc)
+            operation.last_failure_code = (
+                DispatchFailureCode.TEMPORARY_PREPARATION if temporary else DispatchFailureCode.PREPARATION
+            )
+            if not temporary:
                 await self._fail_dispatch(db, request, operation, "preparation_error", token=token)
             elif preparation_remaining(operation, now, self._settings) <= delay:
                 await self._fail_dispatch(db, request, operation, "budget_exhausted", token=token)
@@ -322,13 +327,13 @@ class AssignmentService:
                 limit=self._settings.SELECTION_CANDIDATES_LIMIT,
             )
 
+        details = {
+            "total_available_checked": selection.total_available_checked,
+            "rejected_counts": selection.rejected_counts,
+        }
         if not selection.candidates:
             return _PreparedAssignment(
-                escalation_reason=EscalationReason.NO_CANDIDATES,
-                details={
-                    "total_available_checked": selection.total_available_checked,
-                    "rejected_counts": selection.rejected_counts,
-                },
+                escalation_reason=EscalationReason.NO_CANDIDATES, details=details,
             )
 
         ranking_request = build_ranking_request(snapshot, selection.candidates)
@@ -338,15 +343,16 @@ class AssignmentService:
             if _temporary_preparation_failure(exc):
                 raise
             logger.warning("Ранжирование недоступно request_id=%s error_type=%s", snapshot.id, type(exc).__name__)
-            return _PreparedAssignment(
-                escalation_reason=EscalationReason.RANKING_UNAVAILABLE, details={"error": "ranking_unavailable"},
-            )
+            details["error"] = "ranking_unavailable"
+            if isinstance(exc, RankingServiceError) and exc.diagnostics is not None:
+                details["ranking_diagnostics"] = exc.diagnostics.model_dump(mode="json", exclude_defaults=True)
+            return _PreparedAssignment(escalation_reason=EscalationReason.RANKING_UNAVAILABLE, details=details)
 
         if not ranking_response.candidates:
-            return _PreparedAssignment(
-                escalation_reason=EscalationReason.NO_CANDIDATES,
-                details={"rules_version": ranking_response.rules_version},
-            )
+            details["rules_version"] = ranking_response.rules_version
+            if ranking_response.diagnostics is not None:
+                details["ranking_diagnostics"] = ranking_response.diagnostics.model_dump(mode="json", exclude_defaults=True)
+            return _PreparedAssignment(escalation_reason=EscalationReason.NO_CANDIDATES, details=details)
 
         return _PreparedAssignment(
             candidates=tuple(sorted(ranking_response.candidates, key=lambda c: (c.rank, str(c.contractor_id)))),
@@ -356,21 +362,65 @@ class AssignmentService:
     async def _finalize_dispatch(
         self, snapshot: DispatchSnapshot, token: uuid.UUID, prepared: _PreparedAssignment,
     ) -> uuid.UUID | None:
-        async with self._sessions.begin() as db:
-            request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
-            self._assert_dispatch_owner(operation, token, now)
-            resolved, result_id = await self._resolve_existing_dispatch(db, request, operation, token=token)
-            if resolved:
-                return result_id
-            now = await database_now(db)
-            self._assert_dispatch_owner(operation, token, now)
-            assignment, action = await self._persist_first_assignment(db, operation, prepared, now)
-            await self._execute_m5_action(db, action)
-            finished_at = await database_now(db)
-            self._assert_dispatch_owner(operation, token, finished_at)
-            finish(operation, DispatchState.COMPLETED, finished_at)
-            log_transition(operation, "completed")
-            return assignment.id
+        failure_code = DispatchFailureCode.FINALIZE_PERSISTENCE
+        try:
+            async with self._sessions.begin() as db:
+                request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
+                self._assert_dispatch_owner(operation, token, now)
+                resolved, result_id = await self._resolve_existing_dispatch(db, request, operation, token=token)
+                if resolved:
+                    failure_code = DispatchFailureCode.FINALIZE_COMMIT
+                    return result_id
+                now = await database_now(db)
+                self._assert_dispatch_owner(operation, token, now)
+                assignment, action = await self._persist_first_assignment(db, operation, prepared, now)
+                if action.offer is not None:
+                    failure_code = DispatchFailureCode.SEND_OFFER
+                elif action.confirmed is not None:
+                    failure_code = DispatchFailureCode.NOTIFY_ASSIGNED
+                elif action.escalation is not None:
+                    failure_code = DispatchFailureCode.NOTIFY_ESCALATION
+                await self._execute_m5_action(db, action)
+                failure_code = DispatchFailureCode.FINALIZE_PERSISTENCE
+                finished_at = await database_now(db)
+                self._assert_dispatch_owner(operation, token, finished_at)
+                finish(operation, DispatchState.COMPLETED, finished_at)
+                log_transition(operation, "completion_prepared")
+                failure_code = DispatchFailureCode.FINALIZE_COMMIT
+                return assignment.id
+        except DispatchOwnershipLost:
+            raise
+        except Exception:
+            # Выход из business transaction уже завершился. При потере подтверждения
+            # COMMIT отдельная транзакция сверяет фактически сохранённый результат.
+            await self._record_finalize_failure(snapshot, token, failure_code)
+            raise
+
+    async def _record_finalize_failure(
+        self, snapshot: DispatchSnapshot, token: uuid.UUID, code: DispatchFailureCode,
+    ) -> None:
+        try:
+            async with self._sessions.begin() as db:
+                request, operation, now = await self._lock_dispatch(db, snapshot.id, snapshot.revision)
+                if (
+                    request is None or request.status != RequestStatus.DISPATCHING
+                    or request.revision != snapshot.revision or request.validated_revision != snapshot.revision
+                    or not owns(operation, token, now)
+                ):
+                    return
+                result_id, ambiguity = await existing_result(db, request.id, snapshot.revision)
+                if result_id is not None or ambiguity is not None:
+                    return
+                if not owns(operation, token, await database_now(db)):
+                    return
+                operation.last_failure_code = code
+        except Exception as exc:
+            logger.warning(
+                "dispatch failure diagnostic unavailable request_id=%s revision=%s code=%s category=%s",
+                snapshot.id, snapshot.revision, code, failure_category(exc),
+            )
+        else:
+            logger.info("dispatch failure recorded request_id=%s revision=%s code=%s", snapshot.id, snapshot.revision, code)
 
     @staticmethod
     def _assert_dispatch_owner(operation: DispatchOperation | None, token: uuid.UUID, now: datetime) -> None:
@@ -419,7 +469,7 @@ class AssignmentService:
         expired_error = False
 
         async with self._sessions.begin() as db:
-            assignment = await self._load_assignment_for_update(db, assignment_id)
+            request, assignment = await self._lock_assignment_context(db, assignment_id)
             attempt = self._find_attempt(assignment, attempt_id)
             action = _PendingM5Action()
 
@@ -451,7 +501,8 @@ class AssignmentService:
                 contractor = await db.scalar(
                     select(Contractor)
                     .where(Contractor.id == attempt.contractor_id)
-                    .with_for_update()
+                    .with_for_update(key_share=True)
+                    .execution_options(populate_existing=True)
                 )
                 if (
                     contractor is None
@@ -461,13 +512,16 @@ class AssignmentService:
                 ):
                     raise AttemptConflictError("contractor_unavailable")
 
-                request = await db.scalar(
-                    select(ServiceRequest)
-                    .where(ServiceRequest.id == assignment.request_id)
-                    .with_for_update()
-                )
-                if request is None or request.status != RequestStatus.DISPATCHING:
+                if request.status != RequestStatus.DISPATCHING or request.revision != assignment.request_revision:
                     raise AttemptConflictError("request_not_dispatching")
+
+                if assignment.reservation_state != ReservationState.UNKNOWN:
+                    raise AttemptConflictError("assignment_reservation_conflict")
+
+                contractor_uuid = assignment_contractor_uuid(contractor.id)
+                if contractor_uuid is None:
+                    # An earlier offer can still be rejected or handled by the regular timeout cascade.
+                    raise AttemptConflictError("incompatible_contractor_identity")
 
                 attempt.status = AttemptStatus.ACCEPTED
                 attempt.responded_at = current_time
@@ -484,7 +538,8 @@ class AssignmentService:
                     else None
                 )
                 contractor.active_requests_count += 1
-                request.assigned_contractor_id = _parse_uuid_or_none(attempt.contractor_id)
+                assignment.reservation_state = ReservationState.RESERVED
+                request.assigned_contractor_id = contractor_uuid
                 request.estimated_arrival_minutes = eta_minutes
                 await record_status_transition(
                     db,
@@ -524,7 +579,7 @@ class AssignmentService:
         expired_error = False
 
         async with self._sessions.begin() as db:
-            assignment = await self._load_assignment_for_update(db, assignment_id)
+            _, assignment = await self._lock_assignment_context(db, assignment_id)
             attempt = self._find_attempt(assignment, attempt_id)
             action = _PendingM5Action()
 
@@ -576,8 +631,9 @@ class AssignmentService:
         self,
         *,
         now: datetime | None = None,
+        isolate_item_failures: bool = True,
     ) -> list[uuid.UUID]:
-        """Обрабатывает просроченные офферы и истёкшие SLA-окна по всем активным подборам."""
+        """Обрабатывает due items. Ручной вызов может прервать проход при первой ошибке."""
         current_time = _utc_now(now)
 
         expired_attempt_exists = exists(
@@ -597,7 +653,7 @@ class AssignmentService:
                                 Assignment.window_expires_at <= current_time,
                                 expired_attempt_exists,
                             ),
-                        )
+                        ).order_by(Assignment.id)
                     )
                 ).all()
             )
@@ -606,33 +662,60 @@ class AssignmentService:
         for assignment_id in assignment_ids:
             changed = False
 
-            async with self._sessions.begin() as db:
-                assignment = await self._load_assignment_for_update(db, assignment_id)
-                if assignment.status != AssignmentStatus.SEARCHING:
-                    continue
+            try:
+                async with self._sessions.begin() as db:
+                    _, assignment = await self._lock_assignment_context(db, assignment_id)
+                    if assignment.status != AssignmentStatus.SEARCHING:
+                        continue
 
-                window_expired = current_time >= assignment.window_expires_at
-                for attempt in assignment.attempts:
-                    if attempt.status == AttemptStatus.OFFERED and (
-                        window_expired or current_time >= attempt.expires_at
-                    ):
-                        attempt.status = AttemptStatus.TIMEOUT
-                        attempt.reason = (
-                            "window_timeout" if window_expired else "attempt_timeout"
+                    window_expired = current_time >= assignment.window_expires_at
+                    for attempt in assignment.attempts:
+                        if attempt.status == AttemptStatus.OFFERED and (
+                            window_expired or current_time >= attempt.expires_at
+                        ):
+                            attempt.status = AttemptStatus.TIMEOUT
+                            attempt.reason = (
+                                "window_timeout" if window_expired else "attempt_timeout"
+                            )
+                            changed = True
+
+                    if window_expired or changed:
+                        action = await self._advance_or_escalate_locked(
+                            db,
+                            assignment,
+                            recommendation_candidates=self._parse_recommendation(assignment),
+                            tried_contractor_ids={a.contractor_id for a in assignment.attempts},
+                            now=current_time,
                         )
+                        await db.flush()
+                        await self._execute_m5_action(db, action)
                         changed = True
-
-                if window_expired or changed:
-                    action = await self._advance_or_escalate_locked(
-                        db,
-                        assignment,
-                        recommendation_candidates=self._parse_recommendation(assignment),
-                        tried_contractor_ids={a.contractor_id for a in assignment.attempts},
-                        now=current_time,
+            except AssignmentNotFoundError:
+                if not isolate_item_failures:
+                    raise
+                continue
+            except DBAPIError as exc:
+                if not isolate_item_failures or not is_local_database_failure(exc):
+                    raise
+                logger.error("assignment_timeout failed category=database assignment_id=%s", assignment_id)
+                continue
+            except NotificationServiceError as exc:
+                if (
+                    not isolate_item_failures
+                    or exc.stage == NotificationStage.CONFIGURATION
+                    or isinstance(exc.__cause__, SQLAlchemyTimeoutError)
+                    or (
+                        exc.category in {FailureCategory.DATABASE, FailureCategory.CONNECTION}
+                        and not exc.local_database_failure
                     )
-                    await db.flush()
-                    await self._execute_m5_action(db, action)
-                    changed = True
+                ):
+                    raise
+                logger.error(
+                    "assignment_timeout failed category=%s code=%s stage=%s "
+                    "request_id=%s assignment_id=%s revision=%s",
+                    exc.category, exc.code, exc.stage, exc.request_id, assignment_id, exc.revision,
+                )
+                continue
 
             if changed:
                 processed.append(assignment_id)
@@ -672,15 +755,23 @@ class AssignmentService:
 
     # --- Внутренние хелперы ---
 
-    async def _load_assignment_for_update(
+    async def _lock_assignment_context(
         self,
         db: AsyncSession,
         assignment_id: uuid.UUID,
-    ) -> Assignment:
+    ) -> tuple[ServiceRequest, Assignment]:
+        request_id = await db.scalar(select(Assignment.request_id).where(Assignment.id == assignment_id))
+        if request_id is None:
+            raise AssignmentNotFoundError()
+        request = await lock_request(db, request_id)
+        if request is None:
+            raise AssignmentNotFoundError()
+
         assignment = await db.scalar(
             select(Assignment)
-            .where(Assignment.id == assignment_id)
+            .where(Assignment.id == assignment_id, Assignment.request_id == request.id)
             .with_for_update()
+            .execution_options(populate_existing=True)
             .options(
                 selectinload(Assignment.attempts),
                 selectinload(Assignment.recommendation),
@@ -688,7 +779,7 @@ class AssignmentService:
         )
         if assignment is None:
             raise AssignmentNotFoundError()
-        return assignment
+        return request, assignment
 
     @staticmethod
     def _find_attempt(
@@ -748,7 +839,8 @@ class AssignmentService:
             )
 
         # Проверяем актуальную доступность оставшихся кандидатов в БД
-        remaining_ids = [c.contractor_id for c in remaining]
+        compatible = [c for c in remaining if assignment_contractor_uuid(c.contractor_id) is not None]
+        remaining_ids = [c.contractor_id for c in compatible]
         contractors = {
             c.id: c
             for c in (
@@ -760,7 +852,7 @@ class AssignmentService:
 
         chosen_ranked: RankedCandidate | None = None
         chosen_contractor: Contractor | None = None
-        for candidate in remaining:
+        for candidate in compatible:
             contractor = contractors.get(candidate.contractor_id)
             if (
                 contractor is not None
@@ -779,7 +871,8 @@ class AssignmentService:
                 reason=EscalationReason.ALL_CANDIDATES_EXHAUSTED,
                 details={
                     "attempts_made": assignment.current_attempt_order,
-                    "skipped_unavailable_candidates": len(remaining),
+                    "skipped_unavailable_candidates": len(compatible),
+                    "skipped_incompatible_identities": len(remaining) - len(compatible),
                 },
                 now=now,
             )

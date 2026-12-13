@@ -15,8 +15,10 @@ REDACTIONS = (
     )),
     ("token", re.compile(r"(?<![\w-])(?:eyJ[\w-]+\.[\w-]+\.[\w-]+|sk-[\w-]{12,}|gh[pousr]_[\w-]{12,})(?![\w-])")),
     ("email", re.compile(r"[\w.%+\-]+@[\w.\-]+\.[a-zа-яё]{2,}", re.IGNORECASE)),
-    ("phone", re.compile(r"\b(?:тел(?:ефон)?\.?|моб(?:ильный)?\.?|phone|tel)\s*[:=]?\s*(?:\+?\d|\(\d)(?:[ .()\-]*\d){6,14}(?!\w)", re.IGNORECASE)),
-    ("phone", re.compile(r"(?<!\w)(?:\+?\d|\(\d)(?:[ .()\-]*\d){9,14}(?!\w)")),
+    # A single line wrap between a parenthesized area code and the 3–4 digit groups.
+    ("phone", re.compile(r"(?<!\w)\+\d{1,3}[ \t]?\(\d{3}\)[ \t]?\r?\n[ \t]{0,2}\d{3}[-‑]\d{4}(?!\w)")),
+    ("phone", re.compile(r"\b(?:тел(?:ефон)?\.?|моб(?:ильный)?\.?|phone|tel)\s*[:=]?\s*(?:\+?\d|\(\d)(?:[ .()‑\-]*\d){6,14}(?!\w)", re.IGNORECASE)),
+    ("phone", re.compile(r"(?<!\w)(?:\+?\d|\(\d)(?:[ .()‑\-]*\d){9,14}(?!\w)")),
     ("vin", re.compile(r"(?<!\w)(?=[A-HJ-NPR-Z0-9]{0,16}[0-9])[A-HJ-NPR-Z0-9]{17}(?!\w)", re.IGNORECASE)),
     ("license_plate", re.compile(r"(?<!\w)[АВЕКМНОРСТУХABEKMHOPCTYX] ?\d{3} ?[АВЕКМНОРСТУХABEKMHOPCTYX]{2} ?\d{2,3}(?!\w)", re.IGNORECASE)),
     (None, re.compile(

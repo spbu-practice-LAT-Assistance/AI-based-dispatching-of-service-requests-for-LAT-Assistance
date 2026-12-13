@@ -10,11 +10,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import timedelta
+from datetime import datetime, timedelta
 
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from models.sla_case import SlaStage, SlaViolationReason
+from schemas.routing import RouteStatus
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
     EscalationEvent,
@@ -24,7 +26,8 @@ from schemas.selection_contracts import (
     OfferNotification,
 )
 from services import sla as sla_service
-from services.selection_contracts import NotificationServiceError
+from services.selection_contracts import NotificationServiceError, NotificationStage, failure_category
+from services.worker_items import is_local_database_failure
 
 logger = logging.getLogger(__name__)
 
@@ -61,7 +64,9 @@ class Module5ClientImpl:
             else ""
         )
         logger.info(
-            "МС5: оффер assignment_id=%s attempt_order=%s contractor_id=%s expires_at=%s%s",
+            "МС5: подготовлен оффер persistence=pending_commit request_id=%s "
+            "assignment_id=%s attempt_order=%s contractor_id=%s expires_at=%s%s",
+            offer.request_id,
             offer.assignment_id,
             offer.attempt_order,
             offer.contractor_id,
@@ -79,8 +84,7 @@ class Module5ClientImpl:
 
         Без ETA контроль не открывается: контролировать нечего.
         Согласованная стоимость заказа (estimated_price) сохраняется
-        в деталях открываемого случая для контекста SLA-мониторинга;
-        если модуль 2 её не передал, details не заполняются.
+        в деталях открываемого случая вместе с идентификатором назначения.
         """
         if event.estimated_arrival_minutes is None:
             logger.info(
@@ -98,25 +102,36 @@ class Module5ClientImpl:
             if details is not None:
                 await sla_service.start_control(
                     db, event.request_id, SlaStage.EXECUTION, deadline,
-                    details=details,
+                    details=details, assignment_id=event.assignment_id,
                 )
             else:
                 await sla_service.start_control(
                     db, event.request_id, SlaStage.EXECUTION, deadline,
+                    assignment_id=event.assignment_id,
                 )
         except Exception as exc:
-            raise NotificationServiceError(
-                f"МС5: не удалось открыть контроль исполнения "
-                f"request_id={event.request_id}: {exc}"
-            ) from exc
+            category = failure_category(exc)
+            local_database_failure = isinstance(exc, DBAPIError) and is_local_database_failure(exc)
+        else:
+            self._log_prepared_control(event, deadline)
+            return
+        raise NotificationServiceError(
+            NotificationStage.NOTIFY_ASSIGNED, category=category, local_database_failure=local_database_failure,
+            request_id=event.request_id, assignment_id=event.assignment_id,
+        ) from None
+
+    @staticmethod
+    def _log_prepared_control(event: AssignmentConfirmedEvent, deadline: datetime) -> None:
         price_note = (
             f" estimated_price={event.estimated_price:.2f}₽"
             if event.estimated_price is not None
             else ""
         )
         logger.info(
-            "МС5: открыт контроль исполнения request_id=%s deadline=%s%s",
+            "МС5: подготовлен контроль исполнения persistence=pending_commit "
+            "request_id=%s assignment_id=%s deadline=%s%s",
             event.request_id,
+            event.assignment_id,
             deadline,
             price_note,
         )
@@ -124,6 +139,12 @@ class Module5ClientImpl:
     async def notify_escalation(self, db: AsyncSession, event: EscalationEvent) -> EscalationResult:
         """Регистрирует эскалацию и возвращает подтверждение с идентификатором случая."""
         reason = REASON_MAP[event.reason]
+        diagnostics = event.details.get("ranking_diagnostics")
+        if event.reason is EscalationReason.NO_CANDIDATES and isinstance(diagnostics, dict):
+            if diagnostics.get("missing_request_geometry"):
+                reason = SlaViolationReason.NEEDS_CLARIFICATION
+            elif diagnostics.get("route_status") == RouteStatus.NO_ROUTE:
+                reason = SlaViolationReason.NO_ROUTE
         details = {
             "assignment_id": str(event.assignment_id),
             "request_revision": event.request_revision,
@@ -142,14 +163,17 @@ class Module5ClientImpl:
                 now=event.escalated_at,
             )
         except Exception as exc:
-            raise NotificationServiceError(
-                f"МС5: не удалось зарегистрировать эскалацию "
-                f"request_id={event.request_id}: {exc}"
-            ) from exc
-        logger.warning(
-            "МС5: эскалация request_id=%s reason=%s case_id=%s",
-            event.request_id,
-            event.reason.value,
-            case.id,
-        )
-        return EscalationResult(accepted=True, escalation_id=str(case.id))
+            category = failure_category(exc)
+            local_database_failure = isinstance(exc, DBAPIError) and is_local_database_failure(exc)
+        else:
+            logger.warning(
+                "МС5: подготовлена эскалация persistence=pending_commit "
+                "request_id=%s revision=%s reason=%s case_id=%s",
+                event.request_id, event.request_revision, event.reason.value, case.id,
+            )
+            return EscalationResult(accepted=True, escalation_id=str(case.id))
+        raise NotificationServiceError(
+            NotificationStage.NOTIFY_ESCALATION, category=category, local_database_failure=local_database_failure,
+            request_id=event.request_id, assignment_id=event.assignment_id,
+            revision=event.request_revision,
+        ) from None

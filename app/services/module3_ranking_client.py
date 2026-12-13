@@ -5,7 +5,7 @@ from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 from config import Settings
 from models.contractor import Contractor
 from models.request import RequestStatus
-from schemas.contractor_rating import RatingCandidate
+from schemas.contractor_rating import RankingDiagnostics, RatingCandidate
 from schemas.routing import RoutePoint, RouteStatus, TowTruck, TruckProfile
 from schemas.selection_contracts import RankedCandidate, RankingRequest, RankingResponse
 from services.contractor_rating import ContractorRatingService
@@ -39,44 +39,62 @@ class Module3RankingClient:
         )
         incoming = {candidate.contractor_id: candidate for candidate in payload.candidates}
         candidates = []
+        diagnostics = RankingDiagnostics(missing_contractor_record=len(incoming))
         async with self.sessions() as db:
             if incoming:
                 records = await db.scalars(select(Contractor).where(Contractor.id.in_(incoming)))
                 for record in records:
-                    candidate = incoming[record.id]
-                    lat, lon = candidate.location_lat, candidate.location_lon
-                    if lat is None or lon is None:
-                        lat, lon = record.latitude, record.longitude
+                    diagnostics.missing_contractor_record -= 1
+                    if record.latitude is None or record.longitude is None:
+                        diagnostics.missing_contractor_coordinates += 1
+                        continue
+                    position = RoutePoint.from_stored(record.latitude, record.longitude)
+                    if position is None:
+                        diagnostics.invalid_contractor_coordinates += 1
+                        continue
+                    if record.empty_profile is None or record.loaded_profile is None:
+                        diagnostics.missing_contractor_profile += 1
+                        continue
                     try:
                         truck = TowTruck(
-                            position=RoutePoint(latitude=lat, longitude=lon),
+                            position=position,
                             empty_profile=TruckProfile.model_validate(record.empty_profile),
                             loaded_profile=TruckProfile.model_validate(record.loaded_profile),
                         )
                     except ValidationError:
+                        diagnostics.invalid_contractor_profile += 1
                         continue
+                    tariff = incoming[record.id]
                     candidates.append(RatingCandidate(
-                        contractor_id=record.id,
-                        truck=truck,
-                        base_price=candidate.base_price,
-                        price_per_minute=candidate.price_per_minute,
+                        contractor_id=record.id, truck=truck,
+                        base_price=tariff.base_price, price_per_minute=tariff.price_per_minute,
                     ))
 
         async with self.sessions() as db:
             service = ContractorRatingService(db)
             if not candidates:
-                return RankingResponse(rules_version=service.policy.rules_version)
+                return RankingResponse(rules_version=service.policy.rules_version, diagnostics=diagnostics)
             try:
                 async with create_configured_routing_service(self.settings) as routing:
                     service.routing = routing
                     result = await service.rank(snapshot, candidates)
             except RoutingError as exc:
-                raise RankingServiceError(exc.reason.value) from exc
+                diagnostics.route_status = RouteStatus.PROVIDER_ERROR
+                diagnostics.provider_failure_code = exc.reason
+                raise RankingServiceError(exc.reason.value, diagnostics=diagnostics) from None
 
+        if result.diagnostics is not None:
+            diagnostics.route_status = result.diagnostics.route_status
+            diagnostics.routing_failures = result.diagnostics.routing_failures
+            diagnostics.provider_failure_code = result.diagnostics.provider_failure_code
+            diagnostics.missing_request_geometry = result.diagnostics.missing_request_geometry
+            diagnostics.unrepresentable_estimated_price = result.diagnostics.unrepresentable_estimated_price
+            diagnostics.missing_contractor_profile += result.diagnostics.missing_contractor_profile
         if result.status == RouteStatus.PROVIDER_ERROR:
-            raise RankingServiceError(result.reason or result.status.value)
+            raise RankingServiceError(result.reason or result.status.value, diagnostics=diagnostics)
         return RankingResponse(
             rules_version=result.rules_version,
+            diagnostics=diagnostics,
             candidates=[
                 RankedCandidate(
                     contractor_id=item.contractor_id,

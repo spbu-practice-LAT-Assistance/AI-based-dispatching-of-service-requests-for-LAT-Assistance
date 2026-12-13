@@ -27,6 +27,8 @@ from schemas.request import (
 )
 from services.nlp import NLPConfigurationError, NLPInvalidResult, NLPProviderUnavailable, NLPTimeout
 from services.assignment_service import AssignmentService
+from services.clarification import close_superseded_cases
+from services.sla import utcnow
 from services.request_dispatch import DispatchCode, DispatchError
 from services.request_extraction import extract_request_nlp
 from services.request_history import record_status_transition
@@ -34,7 +36,7 @@ from services.request_intake import (
     ConfirmedInputConflict, clear_validation, prepare_input_changes, structured_sources,
 )
 from services.request_processing import (
-    ProcessingAttemptConflict, ProcessingFailure, ProcessingRequestNotFound, ProcessingResultInvalid,
+    InvalidFieldSource, ProcessingAttemptConflict, ProcessingFailure, ProcessingRequestNotFound, ProcessingResultInvalid,
     ProcessingStorageUnavailable, RequestProcessingService,
 )
 
@@ -255,6 +257,7 @@ async def update_request(
         req.parsed_data = None
         req.ai_confidence_score = None
         clear_validation(req)
+        await close_superseded_cases(db, req.id, req.revision, now=utcnow())
         await record_status_transition(db, req, RequestStatus.NEW, "input_updated")
 
     if sources_changed:
@@ -302,7 +305,8 @@ async def parse_request_nlp(request_id: uuid.UUID) -> ServiceRequestResponse:
             return await processing.finish_attempt(attempt.key, result)
         except PARSE_FAILURE_TYPES as exc:
             failure, http_code = next(policy for error, policy in PARSE_FAILURES.items() if isinstance(exc, error))
-            await processing.fail_attempt(attempt.key, failure)
+            paths = exc.paths if isinstance(exc, InvalidFieldSource) else ()
+            await processing.fail_attempt(attempt.key, failure, paths=paths)
             raise HTTPException(status_code=http_code, detail=failure.value) from None
     except ProcessingRequestNotFound as exc:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail=exc.code) from None
@@ -315,7 +319,9 @@ async def parse_request_nlp(request_id: uuid.UUID) -> ServiceRequestResponse:
 DISPATCH_ERROR_STATUS = {
     DispatchCode.NOT_FOUND: status.HTTP_404_NOT_FOUND,
     DispatchCode.NOT_READY: status.HTTP_409_CONFLICT,
+    DispatchCode.ROUTE_GEOMETRY_REQUIRED: status.HTTP_409_CONFLICT,
     DispatchCode.ALREADY_STARTED: status.HTTP_409_CONFLICT,
+    DispatchCode.CLARIFICATION_UNRESOLVED: status.HTTP_409_CONFLICT,
     DispatchCode.STORAGE_UNAVAILABLE: status.HTTP_503_SERVICE_UNAVAILABLE,
 }
 
@@ -330,7 +336,10 @@ DISPATCH_ERROR_STATUS = {
             "description": (
                 "Заявка не готова (request_not_ready) или диспетчеризация уже начата "
                 "(dispatch_already_started). Сохранённый результат доступен через "
-                "GET /api/v1/requests/{request_id}/assignment."
+                "GET /api/v1/requests/{request_id}/assignment. "
+                "Эскалация уточнения ожидает решения оператора (clarification_escalation_unresolved). "
+                "Для готовой карточки эвакуации без точек маршрута возвращаются "
+                "route_geometry_required и пути полей."
             ),
         },
         503: {"description": "Хранилище временно недоступно"},
@@ -343,15 +352,15 @@ async def assign_contractor_endpoint(
 ) -> AssignmentResponse:
     """Запускает подбор для готовой текущей ревизии и возвращает сохранённый результат.
 
-    Учебный профиль использует mock-ранжирование. Динамический адаптер МС3
-    пока не подключён к основному пути. Повторный запуск уже начатой
-    диспетчеризации возвращает 409 без создания нового назначения.
+    Для эвакуации МС3 использует сохранённые точки подачи и назначения.
+    Повторный запуск уже начатой диспетчеризации возвращает 409.
     """
     try:
         assignment = await service.start_assignment(request_id)
     except DispatchError as exc:
         http_status = DISPATCH_ERROR_STATUS.get(exc.code, status.HTTP_409_CONFLICT)
-        raise HTTPException(status_code=http_status, detail=exc.code.value) from None
+        detail = {"code": exc.code.value, "paths": exc.paths} if exc.paths else exc.code.value
+        raise HTTPException(status_code=http_status, detail=detail) from None
     return AssignmentResponse.model_validate(assignment)
 
 

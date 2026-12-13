@@ -1,7 +1,7 @@
 from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from pydantic import BaseModel, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
 from schemas.request import Latitude, Longitude
 
@@ -16,6 +16,14 @@ class RoutingInput(BaseModel):
 class RoutePoint(RoutingInput):
     latitude: Latitude
     longitude: Longitude
+
+    @classmethod
+    def from_stored(cls, latitude: float | None, longitude: float | None) -> Self | None:
+        """Validate persisted coordinates using the routing input constraints."""
+        try:
+            return cls(latitude=latitude, longitude=longitude)
+        except ValidationError:
+            return None
 
 
 PositiveMeasure = Annotated[float, Field(strict=True, gt=0, allow_inf_nan=False)]

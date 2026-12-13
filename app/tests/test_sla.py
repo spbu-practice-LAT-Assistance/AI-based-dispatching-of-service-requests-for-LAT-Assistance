@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
+
+from sqlalchemy.dialects import postgresql
 
 from _isolated_settings import isolated_settings
 
@@ -41,6 +43,7 @@ def db_with_cases(*cases):
     """Заглушка сессии: db.scalars(...) возвращает первый случай из списка."""
     result = SimpleNamespace(first=lambda: cases[0] if cases else None)
     db = AsyncMock()
+    db.add = MagicMock()
     db.scalars.return_value = result
     return db
 
@@ -114,6 +117,7 @@ class RegisterEscalationTest(IsolatedAsyncioTestCase):
             self.assertEqual(case.violation_reason, reason)
             self.assertEqual(case.details, {"source": "module2"})
             self.assertEqual(case.escalated_at, T0)
+            db.add.assert_called_once_with(case)
 
     async def test_repeat_registration_returns_existing_case(self):
         existing = make_case(
@@ -200,17 +204,32 @@ class MarkOverdueViolationsTest(IsolatedAsyncioTestCase):
 
 class CompleteExecutionTest(IsolatedAsyncioTestCase):
     async def test_closes_open_execution_case(self):
-        case = make_case(stage=SlaStage.EXECUTION)
-        db = db_with_cases(case)
-        closed = await complete_execution(db, case.request_id, T0)
+        assignment_id = uuid.uuid4()
+        case = make_case(stage=SlaStage.EXECUTION, details={"assignment_id": str(assignment_id)},
+                         state=SlaCaseState.RESOLVED, closed_at=T0)
+        db = AsyncMock()
+        db.scalars.return_value = SimpleNamespace(all=lambda: [case.id])
+        db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: case)
+        closed = await complete_execution(db, case.request_id, assignment_id, T0)
         self.assertIs(closed, case)
         self.assertEqual(case.state, SlaCaseState.RESOLVED)
         self.assertEqual(case.closed_at, T0)
+        update = db.execute.await_args.args[0]
+        sql = str(update.compile(dialect=postgresql.dialect()))
+        self.assertIn("WHERE sla_cases.id", sql)
+        self.assertIn("sla_cases.state =", sql.split("WHERE")[1])
+        self.assertIn("sla_cases.details ->>", sql)
+        self.assertEqual(db.execute.await_count, 1)
 
     async def test_completion_without_open_case_raises(self):
-        db = db_with_cases()
-        with self.assertRaises(LookupError):
-            await complete_execution(db, uuid.uuid4(), T0)
+        for ids in ([], [uuid.uuid4()]):
+            with self.subTest(ids=ids):
+                db = AsyncMock()
+                db.scalars.return_value = SimpleNamespace(all=lambda: ids)
+                db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: None)
+                with self.assertRaises(LookupError):
+                    await complete_execution(db, uuid.uuid4(), uuid.uuid4(), T0)
+                self.assertEqual(db.execute.await_count, len(ids))
 
 
 class DeadlineMetTest(TestCase):
@@ -250,6 +269,7 @@ class OperatorQueueTest(IsolatedAsyncioTestCase):
     async def test_resolve_closes_active_case_once(self):
         case = make_case(state=SlaCaseState.ESCALATED)
         db = AsyncMock()
+        db.scalar.return_value = None
         db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: case)
 
         resolved = await resolve_case(db, case.id, now=T0)
@@ -259,6 +279,7 @@ class OperatorQueueTest(IsolatedAsyncioTestCase):
 
     async def test_resolve_already_closed_returns_none(self):
         db = AsyncMock()
+        db.scalar.return_value = None
         db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: None)
 
         self.assertIsNone(await resolve_case(db, uuid.uuid4(), now=T0))

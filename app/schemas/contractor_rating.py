@@ -1,7 +1,9 @@
 from datetime import datetime
-from pydantic import BaseModel, ConfigDict, Field
+from typing import Literal
 
-from schemas.routing import RouteStatus, TowTruck
+from pydantic import BaseModel, ConfigDict, Field, NonNegativeInt
+
+from schemas.routing import RouteStatus, RoutingFailure, TowTruck
 
 
 class ContractorOut(BaseModel):
@@ -30,12 +32,30 @@ class RankedCandidate(BaseModel):
     estimated_price: float | None = Field(default=None, ge=0, allow_inf_nan=False)
 
 
+class RankingDiagnostics(BaseModel):
+    """Fixed codes and counts at the current ranking and routing boundaries."""
+
+    route_status: RouteStatus | None = None
+    routing_failures: dict[Literal["approach", "tow"], dict[RoutingFailure, NonNegativeInt]] = Field(
+        default_factory=dict,
+    )
+    provider_failure_code: RoutingFailure | None = None
+    missing_request_geometry: NonNegativeInt = 0
+    unrepresentable_estimated_price: NonNegativeInt = 0
+    missing_contractor_record: NonNegativeInt = 0
+    missing_contractor_coordinates: NonNegativeInt = 0
+    invalid_contractor_coordinates: NonNegativeInt = 0
+    missing_contractor_profile: NonNegativeInt = 0
+    invalid_contractor_profile: NonNegativeInt = 0
+
+
 class RatingResult(BaseModel):
     status: RouteStatus
     missing_fields: tuple[str, ...] = ()
     reason: str | None = None
     rules_version: str
     ranked_candidates: list[RankedCandidate] = Field(default_factory=list)
+    diagnostics: RankingDiagnostics | None = None
 
 
 class ClosedOrderIn(BaseModel):

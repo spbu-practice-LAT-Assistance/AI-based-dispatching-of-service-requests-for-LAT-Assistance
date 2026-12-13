@@ -9,7 +9,9 @@ from sqlalchemy.orm import selectinload
 
 from config import settings
 from models.contractor import Contractor
+from schemas.routing import RoutePoint
 from schemas.selection_contracts import RankingCandidateInput, RankingRequest
+from services.contractor_identity import assignment_contractor_uuid
 from services.request_dispatch import DispatchSnapshot
 
 EARTH_RADIUS_KM = 6371.0088
@@ -167,9 +169,12 @@ async def select_candidates(
         "service_type": 0,
         "service_area": 0,
         "equipment": 0,
+        "incompatible_contractor_identity": 0,
+        "missing_contractor_coordinates": 0,
+        "invalid_contractor_coordinates": 0,
     }
 
-    has_request_coords = snapshot.location_lat is not None and snapshot.location_lon is not None
+    pickup = RoutePoint.from_stored(snapshot.location_lat, snapshot.location_lon)
     eligible: list[tuple[Contractor, float | None]] = []
 
     for contractor in available_contractors:
@@ -186,22 +191,27 @@ async def select_candidates(
             rejected_counts["equipment"] += 1
             continue
 
-        distance_km: float | None = None
-        if (
-            has_request_coords
-            and contractor.latitude is not None
-            and contractor.longitude is not None
-        ):
+        if assignment_contractor_uuid(contractor.id) is None:
+            rejected_counts["incompatible_contractor_identity"] += 1
+            continue
+
+        if contractor.latitude is None or contractor.longitude is None:
+            rejected_counts["missing_contractor_coordinates"] += 1
+            continue
+        position = RoutePoint.from_stored(contractor.latitude, contractor.longitude)
+        if position is None:
+            rejected_counts["invalid_contractor_coordinates"] += 1
+            continue
+
+        distance_km = None
+        if pickup is not None:
             distance_km = haversine_km(
-                snapshot.location_lat,
-                snapshot.location_lon,
-                contractor.latitude,
-                contractor.longitude,
+                pickup.latitude, pickup.longitude, position.latitude, position.longitude,
             )
 
         eligible.append((contractor, distance_km))
 
-    if has_request_coords:
+    if pickup is not None:
         eligible.sort(
             key=lambda item: (
                 item[1] is None,

@@ -13,8 +13,8 @@
 Запуск:
     LAT_PROCESSING_TEST_DATABASE_URL=postgresql+asyncpg://lat_processing_test@localhost/lat_processing_test
 
-Мок МС3 (ранжирование) — штатный MockRankingClient модуля 2,
-уведомления/эскалации идут через реальный Module5ClientImpl модуля 5.
+МС3 ранжирует кандидатов через штатный МС4 с локальным провайдером mock.
+Уведомления и эскалации обрабатывает Module5ClientImpl модуля 5.
 """
 
 import uuid
@@ -92,6 +92,8 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 is_available=is_available,
                 latitude=lat,
                 longitude=lon,
+                empty_profile=dict(height_m=2.6, width_m=2.2, length_m=6.0, weight_t=3.0),
+                loaded_profile=dict(height_m=3.2, width_m=2.2, length_m=6.0, weight_t=4.5),
                 service_types=["towing"],
                 service_area=[city],
                 vehicle_types=["эвакуатор"],
@@ -102,6 +104,7 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
 
     async def ready_request(self, **payload):
         """Создаёт заявку через API модуля 1 и доводит её до статуса parsed."""
+        payload = {"destination_lat": 55.12, "destination_lon": 37.23, **payload}
         response = await self.client.post("/api/v1/requests", json={"source_channel": "api", **parse_fixtures.ready_fields(**payload)})
         self.assertEqual(response.status_code, 201)
         request_id = uuid.UUID(response.json()["id"])

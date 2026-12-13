@@ -1,6 +1,6 @@
 # Локальный запуск учебного стенда
 
-Это инструкция для локального учебного показа на синтетических данных. Профиль использует Mock NLP, Mock routing, Mock-ранжирование и локальный обработчик SLA. У прикладного REST API нет авторизации. Используйте Compose override из этой инструкции, держите app, Prometheus и Grafana на loopback и оставляйте PostgreSQL и Redis внутри сети проекта. Исторические команды Compose из документации МС1 для этого показа не подходят.
+Это инструкция для локального учебного показа на синтетических данных. Профиль использует Mock NLP, Mock routing, ранжирование МС3 (`rating-v2`) и локальный обработчик МС5. У прикладного REST API нет авторизации. Используйте Compose override из этой инструкции, держите app, Prometheus и Grafana на loopback и оставляйте PostgreSQL и Redis внутри сети проекта. Исторические команды Compose из документации МС1 для этого показа не подходят.
 
 ## Требования и область проверки
 
@@ -15,6 +15,8 @@
 
 Проверяли снимок интеграционного рабочего дерева на Linux ARM64 с локальным Pixi-окружением, все 110 установленных записей которого сверили с lock-файлом. Подтверждены loopback-привязки app, Prometheus и Grafana и отсутствие портов хоста у PostgreSQL и Redis. Исходящий маршрут в проверочном контуре отключили отдельно. Сборку с пустым кэшем, загрузку Swagger CDN в браузере и буквальное выполнение всех команд на новом компьютере отдельно не проверяли.
 
+В декабре STAB-08B проверил HTTP lifecycle, перезапуск и восстановление `/health` при отказе Redis. STAB-08B-M подтвердил scrape Prometheus и запрос из Grafana. Эти результаты получены в отдельном инструментированном Compose-контуре без host-портов. Перед показом проверьте запуск и мониторинг в своём свежем учебном контуре.
+
 ## 1. Получите исходники и подготовьте рабочий каталог
 
 В существующей чистой копии выполните команды из корня репозитория. Если копии ещё нет, сначала получите её:
@@ -26,14 +28,14 @@ cd AI-based-dispatching-of-service-requests-for-LAT-Assistance
 
 Откройте отдельную оболочку `sh` и оставьте её открытой до конца настройки. Держите трассировку выключенной, чтобы реквизиты не попали в журнал. Задайте `RELEASE_REF` ревизией согласованного выпуска, доступной в локальной копии. Используйте `RELEASE_REF=HEAD` только если уже сверили, что на HEAD находится нужный коммит. Текущую ветку можно оставить без переключения.
 
-`git archive` включает только файлы выбранного коммита. Если для проверки нужны незакоммиченные правки, подготавливайте отдельный снимок рабочего дерева и сверяйте контрольные суммы файлов. Команды ниже архивируют зафиксированную ревизию, указанную в `RELEASE_REF`.
+`git archive` включает только файлы выбранного коммита. Если для проверки нужны незакоммиченные правки, подготавливайте отдельный снимок рабочего дерева и сверяйте контрольные суммы файлов. Команды ниже архивируют Git-объект, указанный в `RELEASE_REF`. Для проверки portable candidate задайте его точный parent в `RELEASE_REF`, абсолютный путь к patch в `LAT_PORTABLE_PATCH` и SHA-256 из манифеста в `LAT_PORTABLE_SHA256`. Полученный исходник сверьте по всем путям, хешам и режимам с манифестом кандидата перед сборкой.
 
 ```sh
 set +x
 set -eu
 umask 077
 
-: "${RELEASE_REF:?Укажите локальную Git-ревизию согласованного выпуска}"
+: "${RELEASE_REF:?Укажите локальную Git-ревизию или точный parent portable candidate}"
 lat_rev=$(git rev-parse --verify --end-of-options "${RELEASE_REF}^{commit}")
 printf 'Полный SHA выпуска: %s\n' "$lat_rev"
 lat_run=$(mktemp -d "${TMPDIR:-/tmp}/lat_demo_XXXXXXXX")
@@ -44,12 +46,21 @@ mkdir "$lat_run/source" "$lat_run/docker-cli"
 git archive --format=tar -o "$lat_run/source.tar" "$lat_rev"
 openssl dgst -sha256 "$lat_run/source.tar" > "$lat_run/source.sha256"
 tar -xf "$lat_run/source.tar" -C "$lat_run/source"
+if test -n "${LAT_PORTABLE_PATCH:-}"; then
+  : "${LAT_PORTABLE_SHA256:?Укажите SHA-256 из манифеста кандидата}"
+  case "$LAT_PORTABLE_PATCH" in /*) ;; *) exit 1 ;; esac
+  test "$(openssl dgst -sha256 -r "$LAT_PORTABLE_PATCH" | awk '{print $1}')" = "$LAT_PORTABLE_SHA256"
+  (cd "$lat_run/source" && git apply --check "$LAT_PORTABLE_PATCH" && git apply "$LAT_PORTABLE_PATCH")
+  printf '%s\n' "$LAT_PORTABLE_SHA256" > "$lat_run/portable-patch.sha256"
+fi
 test -f "$lat_run/source/app/migrations/versions/0007_dispatch_operations.py"
+test -f "$lat_run/source/app/migrations/versions/0010_assignment_reservation.py"
+test -f "$lat_run/source/app/migrations/versions/0011_dispatch_failure_code.py"
 test -f "$lat_run/source/docs/examples/demo-requests.json"
 printf 'Учебный каталог: %s\nПроект: %s\n' "$lat_run" "$lat_project"
 ```
 
-Сохраните выведенный путь к каталогу. В `source` находятся только файлы коммита, включая [Dockerfile](../app/Dockerfile) и [Pixi lock](../app/pixi.lock). Прикладной build context — `source/app`. Локальное окружение, файлы реквизитов и пользовательские данные остаются вне него.
+Сохраните выведенный путь к каталогу. В `source` находятся файлы указанной ревизии и, при проверке portable candidate, подтверждённые изменения patch, включая [Dockerfile](../app/Dockerfile) и [Pixi lock](../app/pixi.lock). Прикладной build context — `source/app`. Для portable candidate метка `org.opencontainers.image.revision` указывает parent. Сохраните SHA-256 patch, проверенный инвентарь файлов и ID собранного образа вместе. Локальное окружение, файлы реквизитов и пользовательские данные остаются вне него.
 
 ## 2. Выберите локальный Docker и свободные порты
 
@@ -158,7 +169,7 @@ DEBUG=false
 NLP_PROVIDER=mock
 ROUTING_PROVIDER=mock
 ROUTING_DEMO_ENABLED=true
-SELECTION_RANKING_PROVIDER=mock
+SELECTION_RANKING_PROVIDER=module3
 SELECTION_NOTIFICATION_PROVIDER=module5
 ENV
   } > "$lat_run/demo.env"
@@ -311,16 +322,30 @@ lat_check_cluster
 test "$(lat_docker image inspect --format '{{.Id}}' "$lat_app_image")" = "$(cat "$lat_run/app.image-id")"
 lat_diag app -B -m alembic upgrade head
 lat_diag app -B -m alembic current --check-heads
-test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0008_execution_overdue_reason
+test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0011_dispatch_failure_code
 ```
 
 ### Цепочка миграций
 
-Линейная цепочка — `0001_service_requests` → `0002_module1_models` → `0003_contractor_rating` → `0004_module2_models` → `0005_module5_sla` → `0006_schema_metadata` → `0007_dispatch_operations` → `0008_execution_overdue_reason`. Последние две ревизии согласуют метаданные схемы и добавляют устойчивые операции диспетчеризации; `0008` добавляет причину нарушения `execution_overdue` в перечисление `sla_violation_reason`.
+Линейная цепочка — `0001_service_requests` → `0002_module1_models` → `0003_contractor_rating` → `0004_module2_models` → `0005_module5_sla` → `0006_schema_metadata` → `0007_dispatch_operations` → `8de3351c2875` → `0008_execution_overdue_reason` → `0009_assignment_completed_status` → `0010_assignment_reservation` → `0011_dispatch_failure_code`. Проверьте текущий head до запуска приложения.
 
-В ORM согласован серверный default для `contractor_ratings.note`, а миграция метаданных добавляет недостающие комментарии к `assignment_attempts.late_response_at`, `recommendations.candidates` и `sla_cases.details`. На контрольном прогоне `current --check-heads` подтвердил `0007_dispatch_operations`, а `alembic check` завершился с кодом 0 до и после регрессии. Переход с `0005_module5_sla` на отдельной БД сохранил синтетическую строку. При расхождении схемы и ORM выясните причину до запуска приложения.
+В ORM согласован серверный default для `contractor_ratings.note`, а миграция метаданных добавляет недостающие комментарии к `assignment_attempts.late_response_at`, `recommendations.candidates` и `sla_cases.details`. На историческом контрольном прогоне схемы 0007 `current --check-heads` подтвердил `0007_dispatch_operations`, а `alembic check` завершился с кодом 0 до и после регрессии. Переход с `0005_module5_sla` на отдельной БД сохранил синтетическую строку. При расхождении схемы и ORM выясните причину до запуска приложения.
 
-## 7. Запустите приложение и мониторинг
+## 7. Однократно загрузите синтетических исполнителей
+
+Выполните этот шаг после миграций на новом учебном PostgreSQL. Seed проверяет все таблицы приложения под транзакционной блокировкой. При наличии данных он завершится с кодом 1 до записи. Для сохранённого стенда переходите к запуску с существующей базой.
+
+```sh
+lat_check_cluster
+lat_diag -v "$lat_run/source/mock_data/sample_contractors.json:/mock_data/sample_contractors.json:ro" \
+  app -B seed_contractors.py
+
+test "$(lat_psql -Atc 'SELECT (SELECT count(*) FROM contractors), (SELECT count(*) FROM contractor_ratings), (SELECT count(*) FROM contractor_service_prices), (SELECT count(*) FROM contractors WHERE empty_profile IS NOT NULL AND loaded_profile IS NOT NULL)')" = '30|30|73|30'
+```
+
+Команда загружает [синтетический набор](../mock_data/sample_contractors.json) одной транзакцией.
+
+## 8. Запустите приложение и мониторинг
 
 ```sh
 lat_check_cluster
@@ -340,25 +365,7 @@ curl -q --noproxy '*' -fsS "$lat_prom/-/ready"
 curl -q --noproxy '*' -fsS "$lat_grafana/api/health"
 ```
 
-Ожидаются `PONG` и HTTP 200 с `{"status":"ok","database":true,"redis":true,"version":"0.1.0"}`. Если недоступна одна из зависимостей, `/health` возвращает HTTP 503 и `status: "degraded"`. App выполняет штатный CMD из Dockerfile с проверкой head и запуском Uvicorn. Во вкладке **Targets** Prometheus проверьте `lat-app`. После первого scrape target должен стать `up`. Grafana использует [настроенный источник Prometheus](../monitoring/grafana/provisioning/datasources/prometheus.yml). Локальная учётная запись Grafana — `admin` с отдельно сгенерированным значением из приватного env.
-
-## 8. Однократно загрузите синтетических исполнителей
-
-На новом учебном стенде сразу после миграций и до демонстрации должны отсутствовать заявки, исполнители и рейтинги. Скрипт обновляет строки с уже известными ID, поэтому для сохранённого стенда seed пропустите. При сбое проверьте БД прежде, чем принимать решение о повторном запуске.
-
-```sh
-lat_check_cluster
-test ! -e "$lat_run/seed.done"
-test "$(lat_psql -Atc 'SELECT (SELECT count(*) FROM service_requests), (SELECT count(*) FROM contractors), (SELECT count(*) FROM contractor_ratings)')" = '0|0|0'
-
-lat_diag -v "$lat_run/source/mock_data/sample_contractors.json:/mock_data/sample_contractors.json:ro" \
-  app -B seed_contractors.py
-
-test "$(lat_psql -Atc 'SELECT (SELECT count(*) FROM contractors), (SELECT count(*) FROM contractor_ratings)')" = '8|8'
-: > "$lat_run/seed.done"
-```
-
-Загружается только [синтетический набор](../mock_data/sample_contractors.json). После seed переходите к [интеграционному сценарию](#integration-demo).
+Ожидаются `PONG` и HTTP 200 с `{"status":"ok","database":true,"redis":true,"version":"0.1.0"}`. Если недоступна одна из зависимостей, `/health` возвращает HTTP 503 и `status: "degraded"`. Штатный CMD запускает Uvicorn. Проверка head выполняется отдельно на шаге 6 перед запуском. Во вкладке **Targets** Prometheus проверьте `lat-app`. После первого scrape target должен стать `up`. Grafana использует [настроенный источник Prometheus](../monitoring/grafana/provisioning/datasources/prometheus.yml). Отдельно проверьте datasource Grafana запросом `up{job="lat-app"}` и убедитесь, что значение равно 1. Локальная учётная запись Grafana — `admin` с отдельно сгенерированным значением из приватного env.
 
 <a id="integration-demo"></a>
 
@@ -404,21 +411,21 @@ jq -e '.detail == "dispatch_already_started"' "$lat_run/repeated-assign.json"
 lat_http "$lat_request/assignment" | jq -e '{id, status, assigned_contractor_id}'
 ```
 
-Создание возвращает HTTP 201. Успешные разбор, подбор, чтение и принятие оффера возвращают HTTP 200. Ревизия подбора берётся из карточки сервером. Для чтения результата можно также использовать `GET /api/v1/assignments/{assignment_id}`.
+Создание возвращает HTTP 201. Успешные разбор, подбор, чтение и принятие оффера возвращают HTTP 200. Ревизия подбора берётся из карточки сервером. Для публичного подбора нужны профиль `towing` и корректные пары координат для подачи и назначения. Ранжирование МС3 вычисляет технический `estimated_price` по тарифу и времени обоих плеч. При отсутствующей или непредставимой оценке поле попытки равно `null`. При принятии предложения известная оценка сохраняется как `assigned_price`. Для чтения результата можно также использовать `GET /api/v1/assignments/{assignment_id}`.
 
 ### Закрытие SLA и отдельный расчёт МС4
 
-При подтверждении назначения с ETA локальный МС5 открывает контроль исполнения. `/complete` закрывает этот контроль и возвращает время закрытия, соблюдение срока, исполнителя и пересчитанный рейтинг. Карточка и назначение остаются в статусе `assigned`, ёмкость исполнителя остаётся занятой. Без открытого SLA или назначенного исполнителя операция возвращает 409. Отдельного REST API для чтения SLA и рейтинга в учебном профиле нет.
+При подтверждении назначения с ETA локальный МС5 открывает контроль исполнения. `/complete` закрывает этот контроль и возвращает время закрытия, соблюдение срока, исполнителя и пересчитанный рейтинг. Карточка и назначение переходят в `completed`, подтверждённый резерв высвобождается один раз. Повторный вызов и непригодный контекст завершения возвращают 409. Отдельного REST API для чтения SLA и рейтинга в учебном профиле нет.
 
 ```sh
 lat_http -X POST "$lat_request/complete" > "$lat_run/completed.json"
-jq -e '{completed_at, deadline_met, contractor_id, rating_score, rating_is_neutral}' "$lat_run/completed.json"
+jq -e 'select(.assignment_status == "completed" and .assignment_transitioned) | {completed_at, deadline_met, contractor_id, rating_score, rating_is_neutral}' "$lat_run/completed.json"
 jq '.route' "$lat_cases" > "$lat_run/route.json"
 lat_http -H 'Content-Type: application/json' --data-binary @"$lat_run/route.json" \
   "$lat_base/api/v1/routing/plan" | jq -e 'select(.status == "ok") | {approach, tow}'
 ```
 
-Ожидаются два плеча маршрута, подача и перевозка. Расчёт МС4 выполняется отдельно, а основной подбор использует mock-оценку.
+Ожидаются два плеча маршрута, подача и перевозка. Подбор использует тот же провайдер МС4 внутри МС3. При `ROUTING_DEMO_ENABLED=false` публичный `POST /api/v1/routing/plan` возвращает 404. Внутренний расчёт подбора доступен независимо от этого флага.
 
 ### Уточнение и эскалация
 
@@ -439,11 +446,13 @@ set -eu
 . "$lat_run/cli.sh"
 lat_compose start --wait postgres redis
 lat_check_cluster
-test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0007_dispatch_operations
+test "$(lat_psql -Atc 'SELECT version_num FROM alembic_version')" = 0011_dispatch_failure_code
 lat_compose start --wait app prometheus grafana
 lat_base="http://$(lat_compose port app 8000)"
 curl -q --noproxy '*' -fsS "$lat_base/health"
 ```
+
+При переходе на новый образ проверьте тот же volume и физический cluster ID. После проверки совместимости и актуального head пересоздайте app из нового образа. Шаг 7 выполняется только для новой пустой синтетической БД.
 
 При необходимости чистых данных создайте новый проект по шагам 1–8 с другой БД, портами и однократным seed. Сохранённый проект и его данные останутся доступными для проверки. Системные сети Docker и ресурсы других проектов в этой процедуре не меняются.
 
@@ -477,7 +486,7 @@ ORDER BY request_revision DESC;
 ROLLBACK;
 ```
 
-Результат подбора и локальное SLA-событие фиксируются разными транзакциями. Сбой между ними может оставить сохранённое назначение без SLA-записи. В учебном профиле отправка предложения фиксируется в журнале. Политика внешней доставки и другие открытые задачи описаны в [интеграционном backlog](integration-backlog.md).
+Локальные вызовы МС5 для предложения, подтверждения с открытием SLA и эскалации выполняются в связанной транзакции МС2. Контролируемый отказ откатывает связанные изменения. Учебный обработчик записывает предложение в журнал. Политика внешней доставки и другие открытые задачи описаны в [интеграционном backlog](integration-backlog.md).
 
 ## Изолированные тесты
 
@@ -509,4 +518,4 @@ env -i PATH=/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin \
   "$lat_test_python" -B -m unittest discover -s tests -v
 ```
 
-В контрольном прогоне оба теста безопасного журналирования прошли. После искусственного сбоя обработчика МС5 сохранённый результат оставался доступен через GET, повторный `/assign` вернул 409. [Сводка контрольного прогона](#profile-verification).
+В контрольном прогоне 5 декабря 2026 года оба теста безопасного журналирования прошли. После искусственного сбоя обработчика МС5 сохранённый результат оставался доступен через GET, повторный `/assign` вернул 409. [Сводка контрольного прогона](#profile-verification).

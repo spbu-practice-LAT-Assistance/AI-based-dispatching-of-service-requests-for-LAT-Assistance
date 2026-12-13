@@ -4,9 +4,9 @@ from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import or_, select, text
 
-from database import async_session
+from database import Base, async_session
 from models.contractor import Contractor, ContractorRating, ContractorServicePrice
 
 
@@ -36,104 +36,77 @@ def _default_truck_profiles(item: dict[str, Any]) -> tuple[dict[str, float], dic
     )
 
 
+class SeedRefusedError(RuntimeError):
+    """The synthetic fixture requires an empty application schema."""
+
+
 async def seed_contractors() -> None:
     sample_path = Path(__file__).resolve().parent.parent / "mock_data" / "sample_contractors.json"
     raw_items = json.loads(sample_path.read_text(encoding="utf-8"))
 
-    async with async_session() as session:
-        inserted = 0
-        updated = 0
-        prices_upserted = 0
+    tables = sorted(Base.metadata.tables.values(), key=lambda table: table.name)
+    table_names = ", ".join(table.name for table in tables)
+    prices_inserted = 0
+
+    async with async_session.begin() as session:
+        # A fresh snapshot after acquiring the locks sees any preceding writer's commit.
+        await session.execute(text("SET TRANSACTION ISOLATION LEVEL READ COMMITTED"))
+        # Ordinary reads can continue. Serialize bootstraps and wait for operational
+        # row lockers and writers before checking any application data.
+        await session.execute(text(f"LOCK TABLE {table_names} IN EXCLUSIVE MODE"))
+        has_rows = or_(*(select(1).select_from(table).exists() for table in tables))
+        if await session.scalar(select(has_rows)):
+            raise SeedRefusedError("Synthetic seed requires empty application tables")
 
         for item in raw_items:
             contractor_id = str(item["id"])
-            existing = await session.scalar(
-                select(Contractor).where(Contractor.id == contractor_id)
-            )
             default_empty, default_loaded = _default_truck_profiles(item)
+            session.add(Contractor(
+                id=contractor_id,
+                name=item["company_name"],
+                is_active=True,
+                latitude=item.get("location_lat"),
+                longitude=item.get("location_lon"),
+                empty_profile=item.get("empty_profile") or default_empty,
+                loaded_profile=item.get("loaded_profile") or default_loaded,
+                contact_phone=item.get("contact_phone"),
+                service_types=item.get("service_types", []),
+                service_area=item.get("service_area", []),
+                vehicle_types=item.get("vehicle_types", []),
+                avg_response_minutes=item.get("avg_response_minutes"),
+                active_requests_count=item.get("active_requests_count", 0),
+                max_concurrent_requests=item.get("max_concurrent_requests", 1),
+                is_available=item.get("is_available", True),
+            ))
 
-            payload = {
-                "name": item["company_name"],
-                "is_active": True,
-                "latitude": item.get("location_lat"),
-                "longitude": item.get("location_lon"),
-                "empty_profile": item.get("empty_profile") or default_empty,
-                "loaded_profile": item.get("loaded_profile") or default_loaded,
-                "contact_phone": item.get("contact_phone"),
-                "service_types": item.get("service_types", []),
-                "service_area": item.get("service_area", []),
-                "vehicle_types": item.get("vehicle_types", []),
-                "avg_response_minutes": item.get("avg_response_minutes"),
-                "active_requests_count": item.get("active_requests_count", 0),
-                "max_concurrent_requests": item.get("max_concurrent_requests", 1),
-                "is_available": item.get("is_available", True),
-            }
+        # Insert the referenced contractors before their tariffs and ratings.
+        await session.flush()
 
-            if existing is None:
-                session.add(Contractor(id=contractor_id, **payload))
-                inserted += 1
-            else:
-                for key, value in payload.items():
-                    setattr(existing, key, value)
-                updated += 1
-
+        for item in raw_items:
+            contractor_id = str(item["id"])
             raw_rating = item.get("rating")
             if raw_rating is not None:
-                score = round(float(raw_rating) * 20.0, 2)
-                existing_rating = await session.get(ContractorRating, contractor_id)
-                if existing_rating is None:
-                    session.add(
-                        ContractorRating(
-                            contractor_id=contractor_id,
-                            score=score,
-                            is_neutral=False,
-                            note="Seed data",
-                        )
-                    )
-                else:
-                    existing_rating.score = score
-                    existing_rating.is_neutral = False
+                session.add(ContractorRating(
+                    contractor_id=contractor_id,
+                    score=round(float(raw_rating) * 20.0, 2),
+                    is_neutral=False,
+                    note="Seed data",
+                ))
 
-            raw_prices: dict[str, dict[str, Any]] = item.get("service_prices") or {}
-            existing_prices = {
-                row.service_type: row
-                for row in (
-                    await session.scalars(
-                        select(ContractorServicePrice).where(
-                            ContractorServicePrice.contractor_id == contractor_id
-                        )
-                    )
-                ).all()
-            }
+            for service_type, price_data in (item.get("service_prices") or {}).items():
+                session.add(ContractorServicePrice(
+                    contractor_id=contractor_id,
+                    service_type=service_type,
+                    base_price=Decimal(str(price_data["base_price"])),
+                    price_per_minute=Decimal(str(price_data["price_per_minute"])),
+                ))
+                prices_inserted += 1
 
-            for service_type, price_data in raw_prices.items():
-                base_price = Decimal(str(price_data["base_price"]))
-                price_per_minute = Decimal(str(price_data["price_per_minute"]))
-                price_row = existing_prices.get(service_type)
-                if price_row is None:
-                    session.add(
-                        ContractorServicePrice(
-                            contractor_id=contractor_id,
-                            service_type=service_type,
-                            base_price=base_price,
-                            price_per_minute=price_per_minute,
-                        )
-                    )
-                else:
-                    price_row.base_price = base_price
-                    price_row.price_per_minute = price_per_minute
-                prices_upserted += 1
-
-            for stale_service_type, stale_row in existing_prices.items():
-                if stale_service_type not in raw_prices:
-                    await session.delete(stale_row)
-
-        await session.commit()
-        print(
-            f"Готово: добавлено {inserted}, обновлено {updated} исполнителей, "
-            f"синхронизировано {prices_upserted} тарифов."
-        )
+    print(f"Готово: добавлено {len(raw_items)} исполнителей и {prices_inserted} тарифов.")
 
 
 if __name__ == "__main__":
-    asyncio.run(seed_contractors())
+    try:
+        asyncio.run(seed_contractors())
+    except SeedRefusedError as exc:
+        raise SystemExit(str(exc)) from None
