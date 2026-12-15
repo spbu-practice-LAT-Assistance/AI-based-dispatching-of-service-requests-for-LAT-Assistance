@@ -13,8 +13,8 @@
 Запуск:
     LAT_PROCESSING_TEST_DATABASE_URL=postgresql+asyncpg://lat_processing_test@localhost/lat_processing_test
 
-Мок МС3 (ранжирование) — штатный MockRankingClient модуля 2,
-уведомления/эскалации идут через реальный Module5ClientImpl модуля 5.
+МС3 ранжирует кандидатов через штатный МС4 с локальным провайдером mock.
+Уведомления и эскалации обрабатывает Module5ClientImpl модуля 5.
 """
 
 import uuid
@@ -69,7 +69,6 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                          recommendations, assignments, assignment_attempts, sla_cases
                 CASCADE
             """))
-        self.enterContext(patch.object(database, "async_session", self.sessions))
         self.enterContext(patch("routers.requests.settings", NLPSettings(_env_file=None, NLP_PROVIDER="mock")))
         self.client = await self.enterAsyncContext(AsyncClient(
             transport=ASGITransport(app=app), base_url="http://synthetic",
@@ -92,6 +91,8 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 is_available=is_available,
                 latitude=lat,
                 longitude=lon,
+                empty_profile=dict(height_m=2.6, width_m=2.2, length_m=6.0, weight_t=3.0),
+                loaded_profile=dict(height_m=3.2, width_m=2.2, length_m=6.0, weight_t=4.5),
                 service_types=["towing"],
                 service_area=[city],
                 vehicle_types=["эвакуатор"],
@@ -100,12 +101,19 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 max_concurrent_requests=2,
             ))
 
+    async def post(self, path, **kwargs):
+        # HTTP endpoints use the database module. Direct assignment and ranking
+        # calls exercise the injected factory with the global factory restored.
+        with patch.object(database, "async_session", self.sessions):
+            return await self.client.post(path, **kwargs)
+
     async def ready_request(self, **payload):
         """Создаёт заявку через API модуля 1 и доводит её до статуса parsed."""
-        response = await self.client.post("/api/v1/requests", json={"source_channel": "api", **parse_fixtures.ready_fields(**payload)})
+        payload = {"destination_lat": 55.12, "destination_lon": 37.23, **payload}
+        response = await self.post("/api/v1/requests", json={"source_channel": "api", **parse_fixtures.ready_fields(**payload)})
         self.assertEqual(response.status_code, 201)
         request_id = uuid.UUID(response.json()["id"])
-        parsed = await self.client.post(f"/api/v1/requests/{request_id}/parse")
+        parsed = await self.post(f"/api/v1/requests/{request_id}/parse")
         self.assertEqual(parsed.status_code, 200)
         self.assertEqual(parsed.json()["status"], "parsed")
         return request_id
@@ -168,7 +176,7 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertGreater(execution[0].deadline, accepted.window_started_at)
 
         # Исполнитель завершает заявку -> контроль закрыт, рейтинг пересчитан
-        response = await self.client.post(f"/api/v1/requests/{request_id}/complete")
+        response = await self.post(f"/api/v1/requests/{request_id}/complete")
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(body["contractor_id"], contractor_id)
@@ -193,7 +201,7 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertIsNotNone(execution[0].closed_at)
 
         # Повторное завершение отклонено: дубль рейтинга невозможен
-        repeated = await self.client.post(f"/api/v1/requests/{request_id}/complete")
+        repeated = await self.post(f"/api/v1/requests/{request_id}/complete")
         self.assertEqual(repeated.status_code, 409)
 
     # --- Сценарий 2: отказ -> следующий кандидат -> подтверждение ---
@@ -222,7 +230,7 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertEqual(accepted.status, AssignmentStatus.ASSIGNED)
         self.assertEqual(accepted.assigned_contractor_id, far)
 
-        response = await self.client.post(f"/api/v1/requests/{request_id}/complete")
+        response = await self.post(f"/api/v1/requests/{request_id}/complete")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["contractor_id"], far)
 

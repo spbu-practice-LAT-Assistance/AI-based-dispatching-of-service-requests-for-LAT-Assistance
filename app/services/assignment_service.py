@@ -149,7 +149,7 @@ class AssignmentService:
         self._sessions = sessions
         self._settings = app_settings
         self._dispatch_service = RequestDispatchService(sessions, app_settings)
-        self._ranking_client = ranking_client or create_ranking_client(app_settings)
+        self._ranking_client = ranking_client or create_ranking_client(app_settings, sessions=sessions)
         self._module5_client = module5_client or create_module5_client(app_settings)
 
     async def start_assignment(self, request_id: uuid.UUID) -> Assignment:
