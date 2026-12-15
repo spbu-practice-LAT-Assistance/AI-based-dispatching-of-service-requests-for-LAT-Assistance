@@ -123,6 +123,7 @@ def merge_request_fields(
     nlp_result: NLPResult | None,
     *,
     revision: int,
+    contradicted_nlp: frozenset[str] = frozenset(),
 ) -> MergeResult:
     """Use the current snapshot for higher-priority decisions and replace its old NLP facts."""
     if type(revision) is not int or revision <= 0 or (nlp_result is not None and nlp_result.input_revision != revision):
@@ -207,6 +208,8 @@ def merge_request_fields(
             if unsupported or current != candidate:
                 conflict(path, candidate, source_name)
             return
+        if path in contradicted_nlp:
+            rejected.add(path)
         if path in rejected:
             return
         _store(values, path, candidate)

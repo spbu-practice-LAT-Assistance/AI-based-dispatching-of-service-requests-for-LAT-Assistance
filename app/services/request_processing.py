@@ -19,6 +19,7 @@ from models.request import RequestStatus, ServiceRequest
 from schemas.nlp import CONDITION_PATHS, NLPResult
 from schemas.parse_storage import StoredParseResult
 from schemas.request import ServiceRequestCreate, ServiceRequestResponse, ServiceRequestUpdate
+from services.nlp_semantics import contradicted_nlp_paths, without_contradicted_facts
 from services.request_history import record_status_transition
 from services.request_intake import clear_validation
 from services.request_merge import InvalidMergeNLPResult, NLPRevisionMismatch, merge_request_fields
@@ -72,6 +73,12 @@ class ProcessingStorageUnavailable(RequestProcessingError):
 
 class ProcessingResultInvalid(RequestProcessingError):
     code = "result_validation_error"
+
+
+class InvalidFieldSource(ProcessingResultInvalid):
+    def __init__(self, path: str | None = None) -> None:
+        self.paths = (path,) if path in _SOURCE_PATHS else ()
+        super().__init__()
 
 
 class AttemptConflictCode(StrEnum):
@@ -132,29 +139,42 @@ def _attempt_deadline(request: ServiceRequest, now: datetime) -> datetime | None
 
 async def _record_failure(
     db: AsyncSession, request: ServiceRequest, *, code: str, stage: str, retryable: bool,
+    paths: tuple[str, ...] = (),
 ) -> None:
     clear_validation(request)
-    request.processing_error = {"code": code, "stage": stage, "retryable": retryable}
+    error = {"code": code, "stage": stage, "retryable": retryable}
+    if paths:
+        error["paths"] = list(paths)
+    request.processing_error = error
     await record_status_transition(db, request, RequestStatus.PROCESSING_ERROR, code)
 
 
-def validate_field_sources(
-    sources: dict[str, dict[str, Any]], revision: int, nlp_result: NLPResult | None,
-) -> None:
-    for path, entry in _FIELD_SOURCES.validate_python(sources).items():
+def _parse_field_sources(sources: object) -> dict[str, _FieldSource]:
+    try:
+        return _FIELD_SOURCES.validate_python(sources)
+    except ValidationError as exc:
+        location = exc.errors(include_input=False, include_context=False, include_url=False)[0]["loc"]
+        path = location[0] if location and isinstance(location[0], str) else None
+        raise InvalidFieldSource(path) from None
+
+
+def validate_field_sources(sources: object, revision: int, nlp_result: NLPResult | None) -> None:
+    """Check saved provenance before a current revision can be treated as validated."""
+    for path, entry in _parse_field_sources(sources).items():
         valid_input_paths = {path, "execution_conditions"} if path in CONDITION_PATHS else {path}
         if (
             path not in _SOURCE_PATHS
             or (entry.input_path is not None and entry.input_path not in valid_input_paths)
             or (entry.revision is None and entry.source not in {"system", "legacy_unknown"})
+            or (entry.revision is not None and entry.revision > revision)
             or (entry.original_value is not None and path != "service_type")
         ):
-            raise ProcessingResultInvalid
+            raise InvalidFieldSource(path)
         if entry.source == "nlp" and (
             nlp_result is None or entry.revision != revision or entry.cleared is True
             or entry.evidence_path != path or path not in nlp_result.evidence
         ):
-            raise ProcessingResultInvalid
+            raise InvalidFieldSource(path)
 
 
 def _has_nul(value: Any) -> bool:
@@ -243,8 +263,13 @@ class RequestProcessingService:
                     raise ProcessingResultInvalid
                 values = request_readiness_values(request)
                 sources = request.field_sources if request.field_sources is not None else {}
-                _FIELD_SOURCES.validate_python(sources)
-                merged = merge_request_fields(values, sources, nlp_result, revision=key.revision)
+                _parse_field_sources(sources)
+                contradicted = contradicted_nlp_paths(nlp_result, request.raw_text) if nlp_result is not None else frozenset()
+                merged = merge_request_fields(
+                    values, sources, nlp_result, revision=key.revision, contradicted_nlp=contradicted,
+                )
+                if nlp_result is not None:
+                    nlp_result = without_contradicted_facts(nlp_result, contradicted)
                 if any(merged.values.get(name) != values[name] for name in _COORDINATES):
                     raise ProcessingResultInvalid
                 validated_fields = ServiceRequestUpdate.model_validate({
@@ -252,10 +277,10 @@ class RequestProcessingService:
                 }, strict=True)
                 updates = validated_fields.model_dump(mode="json", include=set(_WRITABLE_FIELDS), exclude_unset=True)
                 selected = replace(merged, values={**merged.values, **updates})
+                validate_field_sources(merged.field_sources, key.revision, nlp_result)
                 readiness = validate_request_readiness(selected, revision=key.revision)
                 if readiness.checked_revision != key.revision or (readiness.ready and readiness.missing_fields):
                     raise ProcessingResultInvalid
-                validate_field_sources(merged.field_sources, key.revision, nlp_result)
                 stored = StoredParseResult.model_validate({
                     "storage_version": 1,
                     "nlp_result": nlp_result,
@@ -292,7 +317,9 @@ class RequestProcessingService:
                 raise ProcessingResultInvalid from None
         return response
 
-    async def fail_attempt(self, key: AttemptKey, failure: ProcessingFailure) -> None:
+    async def fail_attempt(
+        self, key: AttemptKey, failure: ProcessingFailure, *, paths: tuple[str, ...] = (),
+    ) -> None:
         """Persist a technical failure for the current attempt before returning."""
         if not isinstance(failure, ProcessingFailure):
             raise ValueError("invalid_processing_failure")
@@ -301,6 +328,7 @@ class RequestProcessingService:
                 db, request, code=failure.value,
                 stage="validation" if failure is ProcessingFailure.VALIDATION_ERROR else "extraction",
                 retryable=failure not in {ProcessingFailure.NLP_CONFIGURATION_ERROR, ProcessingFailure.VALIDATION_ERROR},
+                paths=paths,
             )
 
     @asynccontextmanager

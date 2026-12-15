@@ -28,6 +28,7 @@ from services.routing import create_routing_service
 
 API = "/api/v1/requests"
 Status = fixtures.RequestStatus
+ROUTE_GEOMETRY = dict(location_lat=55.1, location_lon=37.2, destination_lat=55.2, destination_lon=37.3)
 
 
 def checked_card(**overrides):
@@ -155,7 +156,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
         return await self.client.post(f"{API}/{request_id}/parse")
 
     async def ready(self, **payload):
-        request_id = await self.create_card(**parse_fixtures.ready_fields(**payload))
+        request_id = await self.create_card(**parse_fixtures.ready_fields(**(ROUTE_GEOMETRY | payload)))
         parsed = await self.parse(request_id)
         self.assertEqual(parsed.status_code, 200)
         self.assertEqual(parsed.json()["status"], "parsed")
@@ -365,7 +366,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
         initial = await self.parse(request_id)
         self.assertEqual(initial.json()["status"], "needs_clarification")
         await self.assert_claim_denied(request_id)
-        payload = parse_fixtures.ready_fields()
+        payload = parse_fixtures.ready_fields(**ROUTE_GEOMETRY)
         payload.pop("source_channel")
         patched = await self.client.patch(f"{API}/{request_id}", json={**payload, "expected_revision": 1})
         self.assertEqual(patched.status_code, 200)
@@ -400,7 +401,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
         await self.assert_claim_denied(request_id)
 
     async def test_provider_failure_is_safe_then_a_retry_can_be_admitted(self):
-        request_id = await self.create_card(**parse_fixtures.ready_fields(raw_text=parse_fixtures.SAFE_TEXT))
+        request_id = await self.create_card(**parse_fixtures.ready_fields(raw_text=parse_fixtures.SAFE_TEXT, **ROUTE_GEOMETRY))
         error = NLPTimeout()
         error.args = ("synthetic-private-error",)
         with patch("routers.requests.extract_request_nlp", new=AsyncMock(side_effect=error)):
@@ -415,7 +416,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
 
     async def test_historical_results_are_readable_but_need_a_new_parse_before_handoff(self):
         for historical in ({"city": "Москва"}, parse_fixtures.result().model_dump(mode="json")):
-            request_id = await self.create_card(**parse_fixtures.ready_fields())
+            request_id = await self.create_card(**parse_fixtures.ready_fields(**ROUTE_GEOMETRY))
             await self.adjust_attempt(
                 request_id, status=Status.PARSED, service_type="towing", validated_revision=1,
                 missing_fields=[], conflicts=[], parsed_data=historical,
@@ -536,7 +537,7 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
     async def test_late_nlp_result_cannot_write_after_recovery_and_dispatch(self):
         for late_failure in (False, True):
             with self.subTest(late_failure=late_failure):
-                request_id = await self.create_card(**parse_fixtures.ready_fields(raw_text=parse_fixtures.SAFE_TEXT))
+                request_id = await self.create_card(**parse_fixtures.ready_fields(raw_text=parse_fixtures.SAFE_TEXT, **ROUTE_GEOMETRY))
                 waiting, release = asyncio.Event(), asyncio.Event()
 
                 async def extract(raw_text, revision, settings):
