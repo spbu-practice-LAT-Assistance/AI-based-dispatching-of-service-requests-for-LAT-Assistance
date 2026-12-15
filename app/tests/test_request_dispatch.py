@@ -18,6 +18,8 @@ from nlp_config import NLPSettings
 from routers.assignments import get_assignment_service
 from schemas.routing import RoutePoint, RouteStatus, TowTruck, TruckProfile
 from services.assignment_service import AssignmentService
+from services.mock_module5 import MockModule5Client
+from services.mock_ranking import MockRankingClient
 from services.nlp import NLPTimeout
 from services.request_dispatch import (
     DispatchCode, DispatchError, DispatchSnapshot, RequestDispatchService, check_dispatch_readiness,
@@ -276,7 +278,11 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
     async def test_public_assign_starts_one_assignment_for_the_checked_revision(self):
         contractor_id = f"CTR-{uuid.uuid4().hex}"
         city = f"Учебноград {uuid.uuid4().hex}"
-        request_id = await self.create_card(**parse_fixtures.ready_fields(city=city))
+        request_id = await self.create_card(**parse_fixtures.ready_fields(
+            city=city,
+            location_lat=55.1, location_lon=37.2,
+            destination_lat=55.2, destination_lon=37.3,
+        ))
 
         async def cleanup():
             async with self.sessions.begin() as db:
@@ -302,10 +308,15 @@ class RequestDispatchPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 service_area=[city], vehicle_types=["эвакуатор"], avg_response_minutes=10,
             ))
 
-        service = AssignmentService(self.sessions, app_settings=Settings(
-            _env_file=None, DATABASE_URL=SYNTHETIC_DATABASE_URL, NLP_PROVIDER="mock",
-            SELECTION_RANKING_PROVIDER="mock", SELECTION_NOTIFICATION_PROVIDER="mock",
-        ))
+        service = AssignmentService(
+            self.sessions,
+            ranking_client=MockRankingClient(),
+            module5_client=MockModule5Client(),
+            app_settings=Settings(
+                _env_file=None, DATABASE_URL=SYNTHETIC_DATABASE_URL, NLP_PROVIDER="mock",
+                SELECTION_RANKING_PROVIDER="module3", SELECTION_NOTIFICATION_PROVIDER="module5",
+            ),
+        )
         self.enterContext(patch.dict(fixtures.app.dependency_overrides, {get_assignment_service: lambda: service}))
 
         async def dispatch_rows():
