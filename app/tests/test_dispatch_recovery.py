@@ -18,6 +18,7 @@ from models.contractor import Contractor
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as State
 from models.sla_case import SlaCase, SlaStage
 from routers.assignments import get_assignment_service
+from schemas.selection_contracts import OfferNotification
 from services.assignment_service import AssignmentService, DispatchOwnershipLost
 from services.dispatch_operations import database_now, owns
 from services.dispatch_recovery import DispatchRecovery
@@ -57,7 +58,13 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
 
     async def card(self, *, candidate_count=0, **overrides):
         city = f"Учебноград {uuid.uuid4().hex}"
-        request = checked_card(city=city, **overrides)
+        geometry = dict(location_lat=55.10, location_lon=37.20,
+                        destination_lat=55.12, destination_lon=37.23)
+        request = checked_card(**{**geometry, "city": city, **overrides})
+        for field in geometry:
+            request.field_sources[field] = {
+                "source": "structured", "revision": request.revision, "input_path": field,
+            }
         contractors = [f"CTR-{uuid.uuid4().hex}" for _ in range(candidate_count)]
         async with self.sessions.begin() as db:
             db.add(request)
@@ -65,6 +72,9 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 db.add(Contractor(
                     id=contractor, name="Учебный эвакуатор", service_types=["towing"],
                     service_area=[city], vehicle_types=["эвакуатор"], avg_response_minutes=10,
+                    latitude=55.1005, longitude=37.2005,
+                    empty_profile=dict(height_m=2.6, width_m=2.2, length_m=6.0, weight_t=3.0),
+                    loaded_profile=dict(height_m=3.2, width_m=2.2, length_m=6.0, weight_t=4.5),
                 ))
 
         async def cleanup():
@@ -315,11 +325,14 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
         persist = self.assignment._persist_first_assignment
         exit_transaction = AsyncSessionTransaction.__aexit__
         transactions = set()
+        committed_session = None
 
         async def lose_ack(transaction, *args):
+            nonlocal committed_session
             await exit_transaction(transaction, *args)
             if transaction.session in transactions:
                 transactions.remove(transaction.session)
+                committed_session = transaction.session
                 raise ConnectionError("synthetic after PostgreSQL commit")
 
         async def persist_then_lose_ack(db, *args):
@@ -331,14 +344,32 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
             patch.object(self.assignment, "_persist_first_assignment", side_effect=persist_then_lose_ack),
             patch.object(AsyncSessionTransaction, "__aexit__", new=lose_ack),
         ):
-            with self.assertRaises(ConnectionError):
+            with self.assertRaisesRegex(ConnectionError, "^synthetic after PostgreSQL commit$"):
                 await self.assignment.start_assignment(request_id)
+        send_offer = self.notifications.send_offer
+        send_offer.assert_awaited_once()
+        initial_await_count = send_offer.await_count
+        initial_await_args = send_offer.await_args
+        offer_session, offer = initial_await_args.args
+        self.assertIsNotNone(committed_session)
+        self.assertIs(offer_session, committed_session)
+        self.assertIsInstance(offer, OfferNotification)
+        self.assertEqual((offer.request_id, offer.attempt_order), (request_id, 1))
+        self.assertEqual(await self.counts(request_id), (1, 1, 1, 1))
+
         await self.recovery.run_cycle()
+        self.assertEqual(send_offer.await_count, initial_await_count)
+        self.assertEqual(send_offer.await_args, initial_await_args)
         self.assertEqual(await self.counts(request_id), (1, 1, 1, 1))
         self.assertEqual((await self.operation(request_id)).status, State.COMPLETED)
         result = await self.client.get(f"{API}/{request_id}/assignment")
         self.assertEqual(result.status_code, 200)
-        self.notifications.send_offer.assert_not_awaited()
+        assignment = result.json()
+        self.assertEqual(assignment["id"], str(offer.assignment_id))
+        self.assertEqual(len(assignment["attempts"]), 1)
+        attempt = assignment["attempts"][0]
+        self.assertEqual((attempt["id"], attempt["contractor_id"], attempt["attempt_order"]),
+                         (str(offer.attempt_id), offer.contractor_id, offer.attempt_order))
 
     async def test_attempt_limit_ends_request_without_new_assignment(self):
         request_id = await self.card()
@@ -373,10 +404,23 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
         async with self.sessions.begin() as db:
             request = await db.get(fixtures.ServiceRequest, request_id)
             request.revision += 1
-        self.assertEqual(await self.assignment._finalize_dispatch(snapshot, token, prepared), (None, None))
+        current = await self.snapshot(request_id)
+        self.assertTrue(prepared.candidates)
+        self.assertIsNone(await self.assignment._finalize_dispatch(snapshot, token, prepared))
         op = await self.operation(request_id)
         self.assertEqual((op.status, op.last_error_code), (State.MANUAL_REVIEW, "revision_mismatch"))
+        self.assertEqual(op.request_revision, snapshot.revision)
         self.assertEqual(await self.counts(request_id), (1, 0, 0, 0))
+        self.assertEqual(await self.snapshot(request_id), current)
+        self.assertEqual((current[0]["revision"], current[0]["validated_revision"]),
+                         (snapshot.revision + 1, snapshot.revision))
+        async with self.sessions() as db:
+            request = await db.get(fixtures.ServiceRequest, request_id)
+            self.assertIsNone(request.assigned_contractor_id)
+            self.assertIsNone(await db.scalar(select(SlaCase.id).where(SlaCase.request_id == request_id).limit(1)))
+        self.notifications.send_offer.assert_not_called()
+        self.notifications.notify_assigned.assert_not_called()
+        self.notifications.notify_escalation.assert_not_called()
 
     async def test_unique_and_state_constraints_are_enforced_by_postgres(self):
         request_id = await self.card()
