@@ -25,11 +25,88 @@ API_URL_TEMPLATE = "https://api.telegram.org/bot{token}/sendMessage"
 
 ACCEPT_PREFIX = "acc"
 REJECT_PREFIX = "rej"
+OPERATOR_RESOLVE_PREFIX = "res"
 
 
 def callback_data(prefix: str, offer: OfferNotification) -> str:
     """Callback-строка кнопки оффера; формат зафиксирован с contractor_bot."""
     return f"{prefix}:{offer.assignment_id}:{offer.attempt_id}"
+
+
+def operator_keyboard(case_id: str, request_id: str) -> dict[str, Any]:
+    """Inline-клавиатура операторского случая: заявка и закрытие.
+
+    Оператор смотрит полную карточку заявки и закрывает случай
+    по итогам ручной обработки. Формат callback зафиксирован с operator_bot.
+    """
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "📋 Заявка", "callback_data": f"req:{request_id}"},
+                {"text": "✅ Закрыть", "callback_data": f"{OPERATOR_RESOLVE_PREFIX}:{case_id}"},
+            ]
+        ]
+    }
+
+
+def format_operator_message(
+    *,
+    case_id: str,
+    request_id: str,
+    stage: str,
+    reason: str,
+    deadline: datetime | None = None,
+    attempts_made: int | None = None,
+    source_reason: str | None = None,
+    context: dict | None = None,
+) -> str:
+    """Текст пуша об эскалации для оператора.
+
+    context — сводка по заявке и исполнителю (collect_request_context);
+    пустые значения не выводятся, чтобы оператор видел только суть.
+    """
+    lines = [
+        "🚨 Эскалация требует оператора",
+        f"Случай: {case_id}",
+        f"Заявка: {request_id}",
+        f"Стадия: {stage}",
+        f"Причина: {reason}",
+    ]
+    if deadline is not None:
+        lines.append(f"Дедлайн: {deadline:%Y-%m-%d %H:%M} UTC")
+    if attempts_made is not None:
+        lines.append(f"Попыток подбора: {attempts_made}")
+    if source_reason:
+        lines.append(f"Источник: {source_reason}")
+    if context:
+        city = context.get("city")
+        route = " → ".join(
+            part for part in (context.get("location_address"), context.get("destination_address")) if part
+        )
+        summary = ", ".join(part for part in (city, route) if part)
+        if summary:
+            lines.append(f"Маршрут: {summary}")
+        vehicle = context.get("vehicle")
+        if vehicle:
+            lines.append(f"Авто: {vehicle}")
+        client = " ".join(
+            part for part in (context.get("client_name"), context.get("client_phone")) if part
+        )
+        if client:
+            lines.append(f"Клиент: {client}")
+        raw_text = context.get("raw_text")
+        if raw_text:
+            lines.append(f"Текст: {raw_text}")
+        contractor = context.get("contractor_name")
+        if contractor:
+            contact = " ".join(
+                part for part in (contractor, context.get("contractor_phone")) if part
+            )
+            lines.append(f"Исполнитель: {contact}")
+        assigned_price = context.get("assigned_price")
+        if assigned_price is not None:
+            lines.append(f"Цена заказа: {assigned_price:.0f} ₽")
+    return "\n".join(lines)
 
 
 def offer_keyboard(offer: OfferNotification) -> dict[str, Any]:
@@ -101,33 +178,66 @@ async def send_message(
         return False
 
 
-async def _deliver_offer(token: str, chat_id: int, offer: OfferNotification, timeout: float) -> None:
+async def _deliver(
+    token: str,
+    chat_id: int,
+    text: str,
+    reply_markup: dict[str, Any] | None,
+    timeout: float,
+    label: str,
+) -> None:
     try:
         ok = await send_message(
             token,
             chat_id,
-            format_offer_message(offer),
-            reply_markup=offer_keyboard(offer),
+            text,
+            reply_markup=reply_markup,
             timeout_seconds=timeout,
         )
     except Exception:
-        logger.exception(
-            "МС5: сбой доставки оффера assignment_id=%s в Telegram", offer.assignment_id
-        )
+        logger.exception("МС5: сбой доставки %s в Telegram chat_id=%s", label, chat_id)
         return
     if ok:
-        logger.info(
-            "МС5: оффер assignment_id=%s доставлен в Telegram chat_id=%s",
-            offer.assignment_id, chat_id,
-        )
+        logger.info("МС5: %s доставлено в Telegram chat_id=%s", label, chat_id)
+
+
+def schedule_message(
+    token: str,
+    chat_id: int,
+    text: str,
+    reply_markup: dict[str, Any] | None = None,
+    timeout: float = 5.0,
+    label: str = "сообщение",
+) -> None:
+    """Планирует фоновую доставку сообщения, не дожидаясь результата."""
+    task = asyncio.create_task(_deliver(token, chat_id, text, reply_markup, timeout, label))
+    # Держим сильную ссылку, чтобы задачу не собрал сборщик до завершения.
+    _PENDING_TASKS.add(task)
+    task.add_done_callback(_PENDING_TASKS.discard)
 
 
 def schedule_offer(token: str, chat_id: int, offer: OfferNotification, timeout: float) -> None:
     """Планирует фоновую доставку оффера, не дожидаясь результата."""
-    task = asyncio.create_task(_deliver_offer(token, chat_id, offer, timeout))
-    # Держим сильную ссылку, чтобы задачу не собрал сборщик до завершения.
-    _PENDING_TASKS.add(task)
-    task.add_done_callback(_PENDING_TASKS.discard)
+    schedule_message(
+        token,
+        chat_id,
+        format_offer_message(offer),
+        reply_markup=offer_keyboard(offer),
+        timeout=timeout,
+        label=f"оффер assignment_id={offer.assignment_id}",
+    )
+
+
+def schedule_operator_messages(
+    token: str,
+    chat_ids: list[int],
+    text: str,
+    reply_markup: dict[str, Any] | None = None,
+    timeout: float = 5.0,
+) -> None:
+    """Планирует доставку эскалации всем операторским чатам."""
+    for chat_id in chat_ids:
+        schedule_message(token, chat_id, text, reply_markup=reply_markup, timeout=timeout, label="эскалация оператору")
 
 
 _PENDING_TASKS: set[asyncio.Task] = set()

@@ -46,6 +46,102 @@ async def _resolve_contractor_chat(db: AsyncSession, contractor_id: str) -> int 
         )
         return None
 
+
+async def push_operator_case(db: AsyncSession, case) -> None:
+    """Пуш SLA-случая операторам в Telegram (фоном, не ломает основной поток).
+
+    Ничего не делает, если токен операторского бота не задан или список
+    операторских чатов пуст: уведомление уже есть в log. Сводка по заявке
+    и контакты исполнителя подтягиваются из БД; при сбое запроса пуш
+    уходит с базовым текстом.
+    """
+    token = settings.TELEGRAM_OPERATOR_BOT_TOKEN
+    chat_ids = settings.TELEGRAM_OPERATOR_CHAT_IDS
+    if token is None or not chat_ids:
+        return
+    details = case.details or {}
+    reason = (
+        case.violation_reason.value
+        if case.violation_reason is not None
+        else "unknown"
+    )
+    try:
+        context = await collect_request_context(db, case)
+    except Exception:
+        logger.exception(
+            "МС5: не удалось собрать контекст заявки для пуша оператору case_id=%s",
+            case.id,
+        )
+        context = {}
+    text = telegram_notify.format_operator_message(
+        case_id=str(case.id),
+        request_id=str(case.request_id),
+        stage=case.stage.value,
+        reason=reason,
+        deadline=case.deadline,
+        attempts_made=details.get("attempts_made"),
+        source_reason=details.get("source_reason"),
+        context=context,
+    )
+    telegram_notify.schedule_operator_messages(
+        token.get_secret_value(),
+        chat_ids,
+        text,
+        reply_markup=telegram_notify.operator_keyboard(
+            str(case.id),
+            str(case.request_id),
+        ),
+        timeout=settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
+    )
+
+
+async def collect_request_context(db: AsyncSession, case) -> dict:
+    """Сводка по заявке и контакты исполнителя для операторского пуша.
+
+    Для просрочки исполнения дополнительно подтягивает назначение
+    и контакты исполнителя, чтобы оператор мог связаться напрямую.
+    """
+    from models.assignment import Assignment
+    from models.request import ServiceRequest
+
+    context: dict = {}
+    request = await db.get(ServiceRequest, case.request_id)
+    if request is not None:
+        context["status"] = request.status.value
+        context["city"] = request.city
+        context["location_address"] = request.location_address
+        context["destination_address"] = request.destination_address
+        vehicle = " ".join(
+            part
+            for part in (
+                request.vehicle_brand,
+                request.vehicle_model,
+                request.vehicle_category,
+            )
+            if part
+        )
+        context["vehicle"] = vehicle or None
+        context["client_name"] = request.client_name
+        context["client_phone"] = request.client_phone
+        context["raw_text"] = request.raw_text
+    if case.violation_reason == SlaViolationReason.EXECUTION_OVERDUE:
+        assignment = (
+            await db.scalars(
+                select(Assignment)
+                .where(Assignment.request_id == case.request_id)
+                .order_by(Assignment.request_revision.desc())
+                .limit(1)
+            )
+        ).first()
+        if assignment is not None and assignment.assigned_contractor_id:
+            contractor = await db.get(Contractor, assignment.assigned_contractor_id)
+            if contractor is not None:
+                context["contractor_name"] = contractor.name
+                context["contractor_phone"] = contractor.contact_phone
+            if assignment.assigned_price is not None:
+                context["assigned_price"] = float(assignment.assigned_price)
+    return context
+
 # Маппинг причин эскалации модуля 2 на хранимые причины SlaCase.
 # Оригинальное значение дополнительно сохраняется в details["source_reason"].
 REASON_MAP: dict[EscalationReason, SlaViolationReason] = {
@@ -74,7 +170,7 @@ class Module5ClientImpl:
         только если модуль 2 её передал.
         """
         message_id = f"sla-offer-{uuid.uuid4().hex[:10]}"
-        token = settings.TELEGRAM_BOT_TOKEN
+        token = settings.TELEGRAM_CONTRACTOR_BOT_TOKEN
         if token is not None:
             chat_id = await _resolve_contractor_chat(db, offer.contractor_id)
             if chat_id is not None:
@@ -193,4 +289,5 @@ class Module5ClientImpl:
             event.reason.value,
             case.id,
         )
+        await push_operator_case(db, case)
         return EscalationResult(accepted=True, escalation_id=str(case.id))

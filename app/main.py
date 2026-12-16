@@ -27,6 +27,7 @@ from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
 from services.dispatch_recovery import DispatchRecovery
 from services import clarification as clarification_service
+from services import module5_client
 from services import sla as sla_service
 
 TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
@@ -63,6 +64,8 @@ async def _sla_overdue_watcher() -> None:
                         "случаи на ручной разбор оператору: %s",
                         [str(case.id) for case in violated],
                     )
+                    for case in violated:
+                        await module5_client.push_operator_case(db, case)
                 else:
                     await db.rollback()
         except asyncio.CancelledError:
@@ -99,6 +102,8 @@ async def _clarification_watcher() -> None:
                         len(outcome["repeated"]),
                         len(outcome["escalated"]),
                     )
+                    for case in outcome["escalated"]:
+                        await module5_client.push_operator_case(db, case)
                 else:
                     await db.rollback()
         except asyncio.CancelledError:

@@ -115,6 +115,9 @@ async def register_escalation(
         escalated_at=now,
     )
     db.add(case)
+    # flush, чтобы case.id был доступен до коммита транзакции модуля 2:
+    # пуш оператору и журналирование случая используют идентификатор сразу.
+    await db.flush()
     return case
 
 
@@ -229,11 +232,25 @@ async def fetch_case_queue(
     *,
     states: list[SlaCaseState] | None = None,
     limit: int = 100,
+    hide_pending_clarification: bool = True,
 ) -> list[SlaCase]:
-    """Очередь SLA-случаев для оператора, срочные (по дедлайну) первыми."""
+    """Очередь SLA-случаев для оператора, срочные (по дедлайну) первыми.
+
+    Случай ожидания ответа заказчика (needs_clarification в состоянии OPEN)
+    в очередь не попадает: он появляется у оператора одновременно с пушем,
+    при эскалации по дедлайну. До этого момента заявку дозаполняет заказчик.
+    Скрытие отключается для явного запроса состояния (история, отладка).
+    """
     query = select(SlaCase).order_by(SlaCase.deadline).limit(limit)
     if states:
         query = query.where(SlaCase.state.in_(states))
+    if hide_pending_clarification:
+        query = query.where(
+            ~(
+                (SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION)
+                & (SlaCase.state == SlaCaseState.OPEN)
+            )
+        )
     result = await db.scalars(query)
     return list(result)
 

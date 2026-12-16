@@ -63,7 +63,9 @@ class StartClarificationWaitTest(IsolatedAsyncioTestCase):
 class ProcessPendingTest(IsolatedAsyncioTestCase):
     async def test_starts_wait_for_pending_request(self):
         db = AsyncMock()
-        db.scalars.return_value = [make_request()]
+        request = make_request()
+        # Заявки -> [request], случаи уточнений по ним -> [].
+        db.scalars.side_effect = [[request], []]
 
         started = await clarification.process_pending(db, T0, WAIT_SECONDS)
         self.assertEqual(len(started), 1)
@@ -76,6 +78,38 @@ class ProcessPendingTest(IsolatedAsyncioTestCase):
         started = await clarification.process_pending(db, T0, WAIT_SECONDS)
         self.assertEqual(started, [])
         db.add.assert_not_awaited()
+
+    async def test_skips_request_with_closed_case_for_same_revision(self):
+        # Оператор закрыл случай кнопкой: повторный пуш по той же ревизии
+        # не создаётся, иначе закрытие не имело бы смысла.
+        request = make_request()
+        case = make_case(
+            request_id=request.id,
+            state=SlaCaseState.CLOSED,
+            details={"request_revision": request.revision},
+        )
+        db = AsyncMock()
+        db.scalars.side_effect = [[request], [case]]
+
+        started = await clarification.process_pending(db, T0, WAIT_SECONDS)
+        self.assertEqual(started, [])
+        db.add.assert_not_awaited()
+
+    async def test_starts_again_after_revision_change(self):
+        # Заявку дозаполнили и снова распарсили: ревизия новая,
+        # случай по старой ревизии не мешает новому уведомлению.
+        request = make_request(revision=4)
+        case = make_case(
+            request_id=request.id,
+            state=SlaCaseState.CLOSED,
+            details={"request_revision": 3},
+        )
+        db = AsyncMock()
+        db.scalars.side_effect = [[request], [case]]
+
+        started = await clarification.process_pending(db, T0, WAIT_SECONDS)
+        self.assertEqual(len(started), 1)
+        db.add.assert_called_once()
 
 
 class ProcessOverdueTest(IsolatedAsyncioTestCase):
@@ -127,7 +161,9 @@ class ProcessOverdueTest(IsolatedAsyncioTestCase):
         # не находит его в выборке.
         case = make_case(details={"notice_count": 2})
         db = AsyncMock()
-        db.scalars.side_effect = [[case], []]
+        # Проход 1: устаревшие случаи -> [case], заявки случаев -> [],
+        # просроченные -> [case]. Проход 2: оба списка пусты.
+        db.scalars.side_effect = [[case], [], [case], [], []]
         db.execute.return_value = SimpleNamespace(scalar_one_or_none=lambda: case)
 
         first = await clarification.process_overdue(
@@ -139,3 +175,20 @@ class ProcessOverdueTest(IsolatedAsyncioTestCase):
         self.assertEqual(first["escalated"], [case])
         self.assertEqual(second["repeated"], [])
         self.assertEqual(second["escalated"], [])
+
+    async def test_closes_case_when_request_no_longer_pending(self):
+        # Заказчик дозаполнил заявку: висящий случай уточнения закрывается
+        # сам, без эскалации и пуша оператору.
+        case = make_case(details={"notice_count": 1, "request_revision": 3})
+        request = make_request(id=case.request_id, status="parsed")
+        db = AsyncMock()
+        # Устаревшие случаи -> [case], заявки случаев -> [request],
+        # просроченные -> [] (случай уже закрыт чисткой).
+        db.scalars.side_effect = [[case], [request], []]
+
+        outcome = await clarification.process_overdue(
+            db, now=T0, wait_seconds=WAIT_SECONDS, max_notices=2
+        )
+        self.assertEqual(outcome["repeated"], [])
+        self.assertEqual(outcome["escalated"], [])
+        db.execute.assert_awaited()
