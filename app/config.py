@@ -45,6 +45,10 @@ class Settings(NLPSettings):
     CLARIFICATION_WAIT_SECONDS: float = Field(default=300.0, ge=30.0, le=3600.0)
     CLARIFICATION_MAX_NOTICES: int = Field(default=2, ge=1, le=5)
 
+    # Настройки модуля 5 (доставка уведомлений ботам через Telegram)
+    TELEGRAM_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
+
     @model_validator(mode="after")
     def validate_dispatch_budget(self) -> "Settings":
         if self.DISPATCH_LEASE_SECONDS + self.DISPATCH_FINALIZATION_RESERVE_SECONDS >= self.dispatch_budget_seconds:

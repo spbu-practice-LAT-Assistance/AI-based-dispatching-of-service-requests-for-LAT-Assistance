@@ -12,8 +12,11 @@ import logging
 import uuid
 from datetime import timedelta
 
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from config import settings
+from models.contractor import Contractor
 from models.sla_case import SlaStage, SlaViolationReason
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
@@ -24,9 +27,24 @@ from schemas.selection_contracts import (
     OfferNotification,
 )
 from services import sla as sla_service
+from services import telegram_notify
 from services.selection_contracts import NotificationServiceError
 
 logger = logging.getLogger(__name__)
+
+
+async def _resolve_contractor_chat(db: AsyncSession, contractor_id: str) -> int | None:
+    """Привязанный Telegram-чат подрядчика; None при сбое запроса."""
+    try:
+        result = await db.execute(
+            select(Contractor.telegram_chat_id).where(Contractor.id == contractor_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception:
+        logger.exception(
+            "МС5: не удалось получить telegram_chat_id подрядчика %s", contractor_id
+        )
+        return None
 
 # Маппинг причин эскалации модуля 2 на хранимые причины SlaCase.
 # Оригинальное значение дополнительно сохраняется в details["source_reason"].
@@ -49,12 +67,35 @@ class Module5ClientImpl:
     async def send_offer(self, db: AsyncSession, offer: OfferNotification) -> OfferDeliveryResult:
         """Доставляет оффер исполнителю.
 
-        Реального канала доставки в MVP нет: оффер фиксируется в журнале,
-        ответ помечает доставку как успешную через канал "log".
-        Ориентировочная стоимость заказа включается в полезную нагрузку,
-        только если модуль 2 её передал (estimated_price is None — строка опускается).
+        Основной канал — Telegram: если задан токен и у подрядчика привязан
+        telegram_chat_id, карточка оффера с кнопками уходит фоновой задачей
+        и не блокирует транзакцию подбора. Иначе оффер фиксируется в журнале
+        (канал "log"), как раньше. Ориентировочная стоимость включается
+        только если модуль 2 её передал.
         """
         message_id = f"sla-offer-{uuid.uuid4().hex[:10]}"
+        token = settings.TELEGRAM_BOT_TOKEN
+        if token is not None:
+            chat_id = await _resolve_contractor_chat(db, offer.contractor_id)
+            if chat_id is not None:
+                telegram_notify.schedule_offer(
+                    token.get_secret_value(),
+                    chat_id,
+                    offer,
+                    settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
+                )
+                logger.info(
+                    "МС5: оффер assignment_id=%s contractor_id=%s запланирован "
+                    "в Telegram (chat_id=%s)",
+                    offer.assignment_id,
+                    offer.contractor_id,
+                    chat_id,
+                )
+                return OfferDeliveryResult(
+                    delivered=True,
+                    channel="telegram",
+                    external_message_id=message_id,
+                )
         price_note = (
             f" estimated_price={offer.estimated_price:.2f}₽"
             if offer.estimated_price is not None
