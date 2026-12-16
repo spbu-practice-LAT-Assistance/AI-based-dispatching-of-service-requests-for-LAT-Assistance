@@ -3,14 +3,14 @@ from __future__ import annotations
 import uuid
 from datetime import datetime
 from enum import Enum
-from typing import Annotated, Self
+from typing import get_args, Annotated, Self
 
 from pydantic import (
     BaseModel, ConfigDict, Field, JsonValue, ModelWrapValidatorHandler, StrictBool, StringConstraints, ValidationError,
     field_validator, model_validator,
 )
 
-from schemas.request_readiness import BlockingReason
+from schemas.request_readiness import BlockingReason, ReadinessCode, ReadinessPath
 
 
 # --- Enums (зеркало SQLAlchemy enums) ---
@@ -221,6 +221,7 @@ class ServiceRequestResponse(BaseModel):
         # NLP uses the request types above as part of its internal schema.
         from schemas.nlp import NLPResult
         from schemas.parse_storage import DIRECT_NLP_KEYS, STORAGE_KEYS, StoredParseResult, public_nlp_data
+        from services.request_processing import InvalidFieldSource, validate_field_sources
 
         try:
             if STORAGE_KEYS & data.keys():
@@ -233,6 +234,20 @@ class ServiceRequestResponse(BaseModel):
                     and readiness.checked_revision == response.validated_revision == response.revision
                 ):
                     response.blocking_reasons = readiness.blocking_reasons
+                    # Older rows may still carry a current-looking stamp for invalid provenance.
+                    # Project the stale stamp conservatively without changing the saved card.
+                    if readiness.ready and (
+                        hasattr(value, "field_sources") or isinstance(value, dict) and "field_sources" in value
+                    ):
+                        sources = value["field_sources"] if isinstance(value, dict) else value.field_sources
+                        try:
+                            validate_field_sources(sources, response.revision, stored.nlp_result)
+                        except InvalidFieldSource as exc:
+                            response.validated_revision = None
+                            paths = [path for path in exc.paths if path in get_args(ReadinessPath)]
+                            response.blocking_reasons = [
+                                BlockingReason(code=ReadinessCode.UNTRUSTED_SOURCE, paths=paths),
+                            ]
             elif DIRECT_NLP_KEYS & data.keys():
                 response.parsed_data = public_nlp_data(NLPResult.model_validate(data))
             else:

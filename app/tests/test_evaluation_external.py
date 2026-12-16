@@ -73,7 +73,12 @@ class AdmissionTest(TestCase):
                 self.assertTrue(all(len(value) == 64 for value in data["admitted"].values()))
                 self.assertNotIn("raw_text", data)
                 saved = ROOT / f"docs/module1/evaluation-preflight/{split}/admission.json"
-                self.assertEqual(load_admission(self.dataset, self.digest, split, saved)[0], data)
+                self.assertEqual(load_admission(self.dataset, self.digest, split, target / "admission.json")[0], data)
+                historical = json.loads(saved.read_text())
+                self.assertNotEqual(data["preparation_sha256"], historical["preparation_sha256"])
+                self.assertEqual(data, historical | {"preparation_sha256": data["preparation_sha256"]})
+                with self.assertRaisesRegex(ExternalError, "^admission_mismatch$"):
+                    load_admission(self.dataset, self.digest, split, saved)
         self.assertTrue(set(CONTROL) <= self.data["admitted"].keys())
 
     def test_offline_mock_does_not_load_external_settings(self):

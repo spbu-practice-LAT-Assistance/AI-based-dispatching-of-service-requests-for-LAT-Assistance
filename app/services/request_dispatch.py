@@ -17,6 +17,7 @@ from models.request import RequestStatus, ServiceRequest
 from schemas.nlp import CONDITION_PATHS
 from schemas.parse_storage import StoredParseResult
 from schemas.request import ServiceRequestUpdate
+from schemas.routing import RoutePoint
 from services.dispatch_operations import has_dispatch_records, lock_request, log_transition, new_operation
 from services.request_history import record_status_transition
 from services.request_merge import NONBLOCKING_CONFLICT_FIELDS, MergeConflict, MergeDiagnostics, MergeResult
@@ -41,13 +42,15 @@ _SELECTED_FIELDS_ONLY = MergeDiagnostics(
 class DispatchCode(StrEnum):
     NOT_FOUND = "request_not_found"
     NOT_READY = "request_not_ready"
+    ROUTE_GEOMETRY_REQUIRED = "route_geometry_required"
     ALREADY_STARTED = "dispatch_already_started"
     STORAGE_UNAVAILABLE = "storage_unavailable"
 
 
 class DispatchError(Exception):
-    def __init__(self, code: DispatchCode) -> None:
+    def __init__(self, code: DispatchCode, *, paths: tuple[str, ...] = ()) -> None:
         self.code = code
+        self.paths = paths
         super().__init__(code.value)
 
 
@@ -112,10 +115,7 @@ def check_dispatch_readiness(request: ServiceRequest, *, claimed: bool = False) 
 
         ServiceRequestUpdate.model_validate({name: value for name, value in values.items() if name != "revision"}, strict=True)
         validate_field_sources(request.field_sources, revision, stored.nlp_result)
-        if request.field_sources.get("service_type", {}).get("original_value") is not None or any(
-            source.get("revision") is not None and source["revision"] > revision
-            for source in request.field_sources.values()
-        ):
+        if request.field_sources.get("service_type", {}).get("original_value") is not None:
             raise DispatchError(DispatchCode.NOT_READY)
         if stored.nlp_result is not None:
             extracted = normalize_nlp_fields(stored.nlp_result).values
@@ -160,6 +160,21 @@ def build_dispatch_snapshot(request: ServiceRequest) -> DispatchSnapshot:
     )
 
 
+def check_route_readiness(snapshot: DispatchSnapshot) -> None:
+    """Check that the towing request has two valid persisted route points."""
+    paths = []
+    for lat_path, lon_path in (
+        ("location_lat", "location_lon"),
+        ("destination_lat", "destination_lon"),
+    ):
+        try:
+            RoutePoint(latitude=getattr(snapshot, lat_path), longitude=getattr(snapshot, lon_path))
+        except ValidationError:
+            paths.extend((lat_path, lon_path))
+    if paths:
+        raise DispatchError(DispatchCode.ROUTE_GEOMETRY_REQUIRED, paths=tuple(paths))
+
+
 class RequestDispatchService:
     def __init__(self, sessions: async_sessionmaker[AsyncSession], app_settings: Settings = settings) -> None:
         self._sessions = sessions
@@ -178,6 +193,7 @@ class RequestDispatchService:
                 )):
                     raise DispatchError(DispatchCode.ALREADY_STARTED)
                 snapshot = build_dispatch_snapshot(request)
+                check_route_readiness(snapshot)
                 started_at, now = (await db.execute(select(func.transaction_timestamp(), func.clock_timestamp()))).one()
                 if (now - started_at).total_seconds() >= self._settings.dispatch_budget_seconds:
                     raise DispatchError(DispatchCode.STORAGE_UNAVAILABLE)
