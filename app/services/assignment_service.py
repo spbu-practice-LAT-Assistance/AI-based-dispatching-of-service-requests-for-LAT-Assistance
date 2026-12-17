@@ -26,6 +26,7 @@ from models.assignment import (
 from models.contractor import Contractor
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as DispatchState
 from models.request import RequestStatus, ServiceRequest
+from schemas.assignment import OperatorAnswer, OperatorClarificationRequest, OperatorClarificationResponse
 from schemas.selection_contracts import (
     AssignmentConfirmedEvent,
     EscalationEvent,
@@ -33,13 +34,16 @@ from schemas.selection_contracts import (
     OfferNotification,
     RankedCandidate,
 )
+from services.assignment_clarification import (
+    AwaitingOperator, RevisionConflict, claim_answer, operator_snapshot, request_operator_clarification,
+)
 from services.candidate_filter import build_ranking_request, select_candidates
 from services.dispatch_operations import (
     ACTIVE_STATES, acquire, bound_lock_wait, database_now, existing_result, finish, lock_operation, lock_request,
     log_transition, owns, preparation_remaining, schedule_retry,
 )
 from services.request_dispatch import (
-    DispatchError, DispatchSnapshot, RequestDispatchService, build_dispatch_snapshot, check_dispatch_readiness,
+    DispatchCode, DispatchError, DispatchSnapshot, RequestDispatchService, check_dispatch_readiness,
 )
 from services.request_history import record_status_transition
 from services.selection_contracts import (
@@ -152,10 +156,30 @@ class AssignmentService:
         self._ranking_client = ranking_client or create_ranking_client(app_settings, sessions=sessions)
         self._module5_client = module5_client or create_module5_client(app_settings)
 
-    async def start_assignment(self, request_id: uuid.UUID) -> Assignment:
-        """Принимает готовую ревизию и возвращает зафиксированное назначение."""
+    async def clarify_fields(
+        self, request_id: uuid.UUID, payload: OperatorClarificationRequest,
+    ) -> OperatorClarificationResponse:
+        return await request_operator_clarification(self._sessions, request_id, payload)
+
+    async def submit_operator_answer(self, case_id: uuid.UUID, answer: OperatorAnswer) -> Assignment:
         token = uuid.uuid4()
-        snapshot = await self._dispatch_service.claim_dispatch(request_id, owner_token=token)
+        async with self._sessions.begin() as db:
+            snapshot = await claim_answer(db, case_id, answer, token, self._settings)
+        return await self._run_owned_dispatch(snapshot, token)
+
+    async def start_assignment(self, request_id: uuid.UUID) -> Assignment:
+        """Запускает подбор либо передаёт недостающие координаты оператору."""
+        token = uuid.uuid4()
+        try:
+            snapshot = await self._dispatch_service.claim_dispatch(request_id, owner_token=token)
+        except DispatchError as exc:
+            if exc.code not in (DispatchCode.ROUTE_GEOMETRY_REQUIRED, DispatchCode.ALREADY_STARTED):
+                raise
+            try:
+                pending = await request_operator_clarification(self._sessions, request_id)
+            except RevisionConflict:
+                raise DispatchError(DispatchCode.NOT_READY) from None
+            raise AwaitingOperator(pending) from None
         return await self._run_owned_dispatch(snapshot, token)
 
     async def _run_owned_dispatch(self, snapshot: DispatchSnapshot, token: uuid.UUID) -> Assignment:
@@ -235,7 +259,7 @@ class AssignmentService:
                 await self._fail_dispatch(db, request, operation, "attempts_exhausted")
                 return
             acquire(operation, token, now, self._settings)
-            snapshot = build_dispatch_snapshot(request)
+            snapshot = await operator_snapshot(db, request)
             log_transition(operation, "recovered")
         await self._run_owned_dispatch(snapshot, token)
 
@@ -810,6 +834,7 @@ class AssignmentService:
         await db.flush()
 
         request = await db.get(ServiceRequest, assignment.request_id)
+        snapshot = await operator_snapshot(db, request) if request else None
         offer = OfferNotification(
             assignment_id=assignment.id,
             attempt_id=attempt.id,
@@ -818,12 +843,10 @@ class AssignmentService:
             company_name=chosen_contractor.name,
             contact_phone=chosen_contractor.contact_phone,
             attempt_order=next_order,
-            city=request.city if request and request.city else "",
-            location_address=request.location_address if request and request.location_address else "",
-            destination_address=(
-                request.destination_address if request and request.destination_address else ""
-            ),
-            vehicle_category=request.vehicle_category if request and request.vehicle_category else "",
+            city=snapshot.city if snapshot else "",
+            location_address=snapshot.location_address if snapshot else "",
+            destination_address=snapshot.destination_address if snapshot else "",
+            vehicle_category=snapshot.vehicle_category if snapshot else "",
             eta_to_pickup_seconds=chosen_ranked.eta_to_pickup_seconds,
             estimated_price=chosen_ranked.estimated_price,
             expires_at=attempt_expires_at,

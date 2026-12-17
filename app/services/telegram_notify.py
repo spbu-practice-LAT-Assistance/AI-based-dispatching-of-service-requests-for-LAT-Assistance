@@ -33,7 +33,7 @@ def callback_data(prefix: str, offer: OfferNotification) -> str:
     return f"{prefix}:{offer.assignment_id}:{offer.attempt_id}"
 
 
-def operator_keyboard(case_id: str, request_id: str) -> dict[str, Any]:
+def operator_keyboard(case_id: str, request_id: str, *, answer_required: bool = False) -> dict[str, Any]:
     """Inline-клавиатура операторского случая: заявка и закрытие.
 
     Оператор смотрит полную карточку заявки и закрывает случай
@@ -43,7 +43,9 @@ def operator_keyboard(case_id: str, request_id: str) -> dict[str, Any]:
         "inline_keyboard": [
             [
                 {"text": "📋 Заявка", "callback_data": f"req:{request_id}"},
-                {"text": "✅ Закрыть", "callback_data": f"{OPERATOR_RESOLVE_PREFIX}:{case_id}"},
+                *([] if answer_required else [
+                    {"text": "✅ Закрыть", "callback_data": f"{OPERATOR_RESOLVE_PREFIX}:{case_id}"},
+                ]),
             ]
         ]
     }
@@ -58,6 +60,8 @@ def format_operator_message(
     deadline: datetime | None = None,
     attempts_made: int | None = None,
     source_reason: str | None = None,
+    missing_fields: list[str] | None = None,
+    comment: str | None = None,
     context: dict | None = None,
 ) -> str:
     """Текст пуша об эскалации для оператора.
@@ -78,6 +82,14 @@ def format_operator_message(
         lines.append(f"Попыток подбора: {attempts_made}")
     if source_reason:
         lines.append(f"Источник: {source_reason}")
+    if missing_fields:
+        lines.append("Уточнить поля: " + ", ".join(missing_fields))
+    if comment:
+        lines.append(f"Комментарий: {comment}")
+    if source_reason == "operator_clarification" and missing_fields:
+        import json
+        template = json.dumps(dict.fromkeys(missing_fields), ensure_ascii=False)
+        lines.append(f"Замените null значениями и отправьте команду целиком:\n/answer {case_id} {template}")
     if context:
         city = context.get("city")
         route = " → ".join(
@@ -106,7 +118,7 @@ def format_operator_message(
         assigned_price = context.get("assigned_price")
         if assigned_price is not None:
             lines.append(f"Цена заказа: {assigned_price:.0f} ₽")
-    return "\n".join(lines)
+    return "\n".join(lines)[:4096]
 
 
 def offer_keyboard(offer: OfferNotification) -> dict[str, Any]:

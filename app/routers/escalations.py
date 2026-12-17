@@ -13,6 +13,11 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.sla_case import SlaCase, SlaCaseState
+from routers.assignments import get_assignment_service
+from schemas.assignment import AssignmentResponse, OperatorAnswer
+from services.assignment_clarification import InvalidAnswer, RevisionConflict, SOURCE
+from services.assignment_service import AssignmentService
+from services.request_dispatch import DispatchCode, DispatchError
 from services import sla as sla_service
 
 router = APIRouter(tags=["Очередь эскалаций (оператор)"])
@@ -32,7 +37,7 @@ def _case_dict(case: SlaCase) -> dict[str, Any]:
         "state": case.state.value,
         "violation_reason": case.violation_reason.value if case.violation_reason else None,
         "deadline": case.deadline,
-        "details": case.details,
+        "details": {k: v for k, v in case.details.items() if k != "answers"} if case.details else case.details,
         "created_at": case.created_at,
         "escalated_at": case.escalated_at,
         "closed_at": case.closed_at,
@@ -64,6 +69,22 @@ async def list_escalations(
     }
 
 
+@router.post("/api/v1/escalations/{case_id}/answer", summary="Передать все уточнения в МС2 и запустить подбор")
+async def answer_clarification(
+    case_id: uuid.UUID, payload: OperatorAnswer,
+    service: AssignmentService = Depends(get_assignment_service),
+) -> AssignmentResponse:
+    try:
+        result = await service.submit_operator_answer(case_id, payload)
+    except InvalidAnswer as exc:
+        raise HTTPException(422, detail={"code": "invalid_operator_fields", "fields": exc.fields}) from None
+    except RevisionConflict:
+        raise HTTPException(409, detail="stale_clarification") from None
+    except DispatchError as exc:
+        raise HTTPException(404 if exc.code == DispatchCode.NOT_FOUND else 409, detail=exc.code.value) from None
+    return AssignmentResponse.model_validate(result)
+
+
 @router.post(
     "/api/v1/escalations/{case_id}/resolve",
     summary="Закрыть случай оператором",
@@ -81,6 +102,9 @@ async def resolve_escalation(
     Однократно: повторный вызов для закрытого случая возвращает 409.
     Гонка двух операторов решается атомарным условным UPDATE.
     """
+    current = await db.get(SlaCase, case_id, with_for_update=True)
+    if current and (current.details or {}).get("source_reason") == SOURCE:
+        raise HTTPException(409, detail="operator_answer_required")
     case = await sla_service.resolve_case(db, case_id, now=sla_service.utcnow())
     if case is None:
         existing = await sla_service.fetch_case(db, case_id)
