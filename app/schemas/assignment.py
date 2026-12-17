@@ -2,11 +2,49 @@ from __future__ import annotations
 
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, JsonValue, field_validator
 
 from models.assignment import AssignmentStatus, AttemptStatus
+from schemas.request import ExecutionConditions, ServiceRequestUpdate
+
+
+# Вложенные поля запрашиваются отдельно, чтобы не заменить весь набор условий.
+CLARIFIABLE_FIELDS = (set(ServiceRequestUpdate.model_fields) - {"expected_revision", "execution_conditions"}) | {
+    f"execution_conditions.{name}" for name in ExecutionConditions.model_fields
+}
+
+
+class OperatorClarificationRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+
+    expected_revision: int = Field(strict=True, ge=1)
+    fields: list[str] = Field(min_length=1, max_length=len(CLARIFIABLE_FIELDS))
+    comment: str | None = Field(default=None, min_length=1, max_length=500, pattern=r"^[^\x00]*$")
+
+    @field_validator("fields")
+    @classmethod
+    def validate_fields(cls, fields: list[str]) -> list[str]:
+        if not set(fields) <= CLARIFIABLE_FIELDS:
+            raise ValueError("Можно запросить только редактируемые поля заявки")
+        return list(dict.fromkeys(fields))
+
+
+class OperatorClarificationResponse(BaseModel):
+    status: Literal["needs_clarification"] = "needs_clarification"
+    request_id: uuid.UUID
+    request_revision: int
+    case_id: uuid.UUID
+    missing_fields: list[str]
+    comment: str | None
+
+
+class OperatorAnswer(BaseModel):
+    """Один полный ответ на конкретный случай МС5."""
+
+    model_config = ConfigDict(extra="forbid")
+    values: dict[str, JsonValue] = Field(min_length=1, max_length=len(CLARIFIABLE_FIELDS))
 
 
 class RecommendationResponse(BaseModel):

@@ -16,9 +16,11 @@
 """
 
 import asyncio
+import json
 import logging
 import os
 import sys
+import uuid
 
 import httpx
 from aiogram import Bot, Dispatcher, F, Router
@@ -35,6 +37,7 @@ log = logging.getLogger("operator_bot")
 
 API_BASE = os.getenv("API_BASE", "http://app:8000").rstrip("/")
 TOKEN = os.getenv("BOT_TOKEN", "").strip()
+OPERATOR_CHATS = set(json.loads(os.getenv("TELEGRAM_OPERATOR_CHAT_IDS") or "[]"))
 
 if not TOKEN:
     log.error("BOT_TOKEN не задан: укажите токен operator-бота в переменной окружения")
@@ -67,6 +70,10 @@ async def api_post(path: str) -> None:
 
 
 def case_keyboard(case: dict) -> InlineKeyboardMarkup:
+    if (case.get("details") or {}).get("source_reason") == "operator_clarification":
+        return InlineKeyboardMarkup(inline_keyboard=[[
+            InlineKeyboardButton(text="📋 Заявка", callback_data=f"req:{case['request_id']}"),
+        ]])
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
@@ -98,6 +105,11 @@ def format_case(case: dict) -> str:
     missing = details.get("missing_fields")
     if missing:
         lines.append("Не хватает полей: " + ", ".join(str(field) for field in missing))
+    if details.get("comment"):
+        lines.append(f"Комментарий: {details['comment']}")
+    if details.get("source_reason") == "operator_clarification" and missing:
+        lines.append("Замените null значениями и отправьте команду целиком:")
+        lines.append(f"/answer {case['id']} {json.dumps(dict.fromkeys(missing), ensure_ascii=False)}")
     return "\n".join(lines)
 
 
@@ -146,6 +158,38 @@ async def cmd_start(message: Message) -> None:
         "/queue — очередь активных эскалаций\n"
         "/status <id заявки> — статус заявки"
     )
+
+
+@router.message(Command("answer"))
+async def cmd_answer(message: Message) -> None:
+    if message.chat.id not in OPERATOR_CHATS:
+        await message.answer("Этот чат не настроен для ответов оператора.")
+        return
+    try:
+        _, identifier, raw = (message.text or "").split(maxsplit=2)
+        case_id = uuid.UUID(identifier)
+        values = json.loads(raw, parse_constant=lambda _: None)
+        if not isinstance(values, dict):
+            raise ValueError
+    except ValueError:
+        await message.answer("Используйте шаблон /answer из очереди. Укажите все значения в формате JSON.")
+        return
+    try:
+        async with httpx.AsyncClient(timeout=65) as client:
+            response = await client.post(f"{API_BASE}/api/v1/escalations/{case_id}/answer", json={"values": values})
+    except (httpx.HTTPError, ValueError):
+        await message.answer("Ответ не подтверждён. Проверьте /queue и статус заявки.")
+        return
+    if response.status_code == 422:
+        detail = response.json().get("detail")
+        fields = detail.get("fields") if isinstance(detail, dict) else None
+        await message.answer("Проверьте поля и отправьте весь ответ заново. " + ", ".join(fields or [])[:500])
+    elif response.status_code in (404, 409):
+        await message.answer("Случай устарел или уже обработан. Обновите /queue.")
+    elif response.is_success:
+        await message.answer(f"Ответ принят. Результат подбора: {response.json()['status']}")
+    else:
+        await message.answer("Не удалось подтвердить подбор. Проверьте /queue и статус заявки.")
 
 
 @router.message(Command("queue"))

@@ -10,9 +10,10 @@ from datetime import datetime, timezone
 from typing import Any
 from uuid import UUID
 
-from sqlalchemy import select, update
+from sqlalchemy import String, exists, select, update
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from models.request import ServiceRequest
 from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
 
 
@@ -245,7 +246,13 @@ async def fetch_case_queue(
     if states:
         query = query.where(SlaCase.state.in_(states))
     if hide_pending_clarification:
+        # После изменения ревизии оператор не должен отвечать на старую карточку.
+        current_revision = exists().where(
+            ServiceRequest.id == SlaCase.request_id,
+            ServiceRequest.revision.cast(String) == SlaCase.details["request_revision"].astext,
+        )
         query = query.where(
+            SlaCase.details["source_reason"].astext.is_distinct_from("operator_clarification") | current_revision,
             ~(
                 (SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION)
                 & (SlaCase.state == SlaCaseState.OPEN)

@@ -64,6 +64,7 @@ services:
     restart: "no"
     environment:
       BOT_TOKEN: ${OPERATOR_BOT_TOKEN:-}
+      TELEGRAM_OPERATOR_CHAT_IDS: ${TELEGRAM_OPERATOR_CHAT_IDS:-[]}
       API_BASE: http://app:8000
     depends_on:
       app:

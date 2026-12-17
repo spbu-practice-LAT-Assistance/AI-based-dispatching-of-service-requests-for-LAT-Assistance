@@ -4,14 +4,14 @@ import logging
 import uuid
 from datetime import datetime, timedelta
 
-from sqlalchemy import exists, func, select
+from sqlalchemy import String, exists, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from config import Settings
 from models.assignment import Assignment, Recommendation
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as State
 from models.request import ServiceRequest
-from models.sla_case import SlaCase
+from models.sla_case import SlaCase, SlaCaseState, SlaViolationReason
 
 logger = logging.getLogger(__name__)
 ACTIVE_STATES = (State.RUNNING, State.PENDING)
@@ -39,11 +39,20 @@ async def bound_lock_wait(db: AsyncSession, settings: Settings) -> None:
     )))
 
 
-async def has_dispatch_records(db: AsyncSession, request_id: uuid.UUID) -> bool:
+async def has_dispatch_records(db: AsyncSession, request_id: uuid.UUID, *, ignore_operator: bool = False) -> bool:
+    blocking = SlaCase.violation_reason.is_distinct_from(SlaViolationReason.NEEDS_CLARIFICATION)
+    if not ignore_operator:
+        # Даже если есть координаты, нельзя обойти запрос других полей через /assign.
+        revision = select(ServiceRequest.revision).where(ServiceRequest.id == request_id).scalar_subquery()
+        blocking = blocking | (
+            (SlaCase.state == SlaCaseState.ESCALATED)
+            & (SlaCase.details["source_reason"].astext == "operator_clarification")
+            & (SlaCase.details["request_revision"].astext == revision.cast(String))
+        )
     return bool(await db.scalar(select(
         exists().where(Assignment.request_id == request_id)
         | exists().where(Recommendation.request_id == request_id)
-        | exists().where(SlaCase.request_id == request_id)
+        | exists().where(SlaCase.request_id == request_id, blocking)
     )))
 
 

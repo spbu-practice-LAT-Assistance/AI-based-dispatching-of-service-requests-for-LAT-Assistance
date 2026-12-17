@@ -25,6 +25,7 @@ from routers.requests import router as requests_router
 from routers.routing import router as routing_router
 from routers.sla import router as sla_router
 from services.assignment_service import AssignmentService
+from services.assignment_clarification import AwaitingOperator
 from services.dispatch_recovery import DispatchRecovery
 from services import clarification as clarification_service
 from services import module5_client
@@ -166,6 +167,11 @@ app.include_router(contractors_router)
 app.include_router(routing_router)
 app.include_router(sla_router)
 app.include_router(escalations_router)
+
+
+@app.exception_handler(AwaitingOperator)
+async def waiting_for_operator(request: Request, exc: AwaitingOperator) -> Response:
+    return JSONResponse(exc.result.model_dump(mode="json"), status_code=202)
 
 
 @app.exception_handler(RequestValidationError)

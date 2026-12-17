@@ -7,9 +7,13 @@ from fastapi import APIRouter, Depends, HTTPException, status
 import database
 from schemas.assignment import (
     AssignmentResponse,
+    OperatorClarificationRequest,
+    OperatorClarificationResponse,
     ProcessTimeoutsResponse,
     RejectAttemptRequest,
 )
+from services.assignment_clarification import RevisionConflict
+from services.request_dispatch import DispatchCode, DispatchError
 from services.assignment_service import (
     AssignmentNotFoundError,
     AssignmentService,
@@ -23,6 +27,25 @@ router = APIRouter(prefix="/api/v1/assignments", tags=["Подбор и назн
 
 def get_assignment_service() -> AssignmentService:
     return AssignmentService(database.async_session)
+
+
+@router.post(
+    "/requests/{request_id}/clarification",
+    status_code=status.HTTP_202_ACCEPTED,
+    summary="Запросить у оператора уточнение полей заявки до начала подбора",
+)
+async def clarify_fields(
+    request_id: uuid.UUID,
+    payload: OperatorClarificationRequest,
+    service: AssignmentService = Depends(get_assignment_service),
+) -> OperatorClarificationResponse:
+    try:
+        return await service.clarify_fields(request_id, payload)
+    except RevisionConflict:
+        raise HTTPException(status_code=409, detail="revision_conflict") from None
+    except DispatchError as exc:
+        code = {DispatchCode.NOT_FOUND: 404, DispatchCode.STORAGE_UNAVAILABLE: 503}.get(exc.code, 409)
+        raise HTTPException(status_code=code, detail=exc.code.value) from None
 
 
 @router.get(

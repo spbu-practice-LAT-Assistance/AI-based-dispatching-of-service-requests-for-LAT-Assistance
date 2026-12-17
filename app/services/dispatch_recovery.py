@@ -13,7 +13,7 @@ from models.assignment import Assignment, AssignmentStatus, AttemptStatus, Recom
 from models.dispatch_operation import DispatchOperation, DispatchOperationStatus as State
 from models.request import RequestStatus, ServiceRequest
 from models.request_history import RequestStatusHistory
-from models.sla_case import SlaCase, SlaCaseState, SlaStage
+from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
 from services.assignment_service import AssignmentService
 from services.dispatch_operations import (
     ACTIVE_STATES, bound_lock_wait, database_now, existing_result, finish, lock_request, log_transition,
@@ -122,6 +122,7 @@ class DispatchRecovery:
         expected_recommendations = [(assignment.recommendation_id, request.revision)] if assignment.recommendation_id else []
         sla_records = (await db.execute(select(SlaCase.stage, SlaCase.state, SlaCase.details).where(
             SlaCase.request_id == request.id,
+            SlaCase.violation_reason.is_distinct_from(SlaViolationReason.NEEDS_CLARIFICATION),
         ))).all()
         inconsistent_sla = any(
             assignment.status != AssignmentStatus.ESCALATED or stage != SlaStage.ASSIGNMENT

@@ -81,6 +81,8 @@ async def push_operator_case(db: AsyncSession, case) -> None:
         deadline=case.deadline,
         attempts_made=details.get("attempts_made"),
         source_reason=details.get("source_reason"),
+        missing_fields=details.get("missing_fields"),
+        comment=details.get("comment"),
         context=context,
     )
     telegram_notify.schedule_operator_messages(
@@ -90,6 +92,7 @@ async def push_operator_case(db: AsyncSession, case) -> None:
         reply_markup=telegram_notify.operator_keyboard(
             str(case.id),
             str(case.request_id),
+            answer_required=details.get("source_reason") == "operator_clarification",
         ),
         timeout=settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
     )
