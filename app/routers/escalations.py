@@ -55,7 +55,9 @@ async def list_escalations(
     Явный параметр state позволяет запросить и закрытые случаи для истории.
     """
     states = [state] if state is not None else list(ACTIVE_STATES)
-    cases = await sla_service.fetch_case_queue(db, states=states, limit=limit)
+    cases = await sla_service.fetch_case_queue(
+        db, states=states, limit=limit, hide_pending_clarification=state is None
+    )
     return {
         "count": len(cases),
         "cases": [_case_dict(case) for case in cases],

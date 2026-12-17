@@ -43,17 +43,34 @@ def _log_clarification_request(
 
 
 async def _pending_requests(db: AsyncSession) -> list[ServiceRequest]:
-    """Заявки, ожидающие уточнения, без открытого случая ожидания ответа."""
-    open_clarifications = select(SlaCase.request_id).where(
-        SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION,
-        SlaCase.state == SlaCaseState.OPEN,
-    )
+    """Заявки, ожидающие уточнения, без случая ожидания по текущей ревизии.
+
+    Исключаются заявки, по которым уже есть случай уточнения для текущей
+    ревизии в любом состоянии, включая закрытый оператором: иначе после
+    закрытия случая каждый цикл вотчера открывал бы новый случай, и
+    оператор получал бы повторные пуши по одной заявке.
+    """
     result = await db.scalars(
-        select(ServiceRequest)
-        .where(ServiceRequest.status == RequestStatus.NEEDS_CLARIFICATION)
-        .where(~ServiceRequest.id.in_(open_clarifications))
+        select(ServiceRequest).where(ServiceRequest.status == RequestStatus.NEEDS_CLARIFICATION)
     )
-    return list(result)
+    requests = list(result)
+    if not requests:
+        return []
+    cases = await db.scalars(
+        select(SlaCase).where(
+            SlaCase.request_id.in_([request.id for request in requests]),
+            SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION,
+        )
+    )
+    handled_revisions: dict[Any, set] = {}
+    for case in cases:
+        revision = (getattr(case, "details", None) or {}).get("request_revision")
+        handled_revisions.setdefault(case.request_id, set()).add(revision)
+    return [
+        request
+        for request in requests
+        if request.revision not in handled_revisions.get(request.id, set())
+    ]
 
 
 async def start_clarification_wait(
@@ -113,6 +130,51 @@ async def _overdue_clarifications(db: AsyncSession, now: datetime) -> list[SlaCa
     return list(result)
 
 
+async def _close_outdated_cases(db: AsyncSession, now: datetime) -> None:
+    """Закрывает случаи уточнения, по которым ответ уже не нужен.
+
+    Случай теряет актуальность, если заявка больше не в статусе
+    needs_clarification (заказчик дозаполнил данные) или ревизия заявки
+    изменилась с момента открытия случая. Без этой чистки такой случай
+    эскалировался бы оператору с ложным пушем.
+    """
+    result = await db.scalars(
+        select(SlaCase).where(
+            SlaCase.state.in_((SlaCaseState.OPEN, SlaCaseState.VIOLATED)),
+            SlaCase.violation_reason == SlaViolationReason.NEEDS_CLARIFICATION,
+        )
+    )
+    cases = list(result)
+    if not cases:
+        return
+    requests = await db.scalars(
+        select(ServiceRequest).where(
+            ServiceRequest.id.in_([case.request_id for case in cases])
+        )
+    )
+    by_id = {request.id: request for request in requests}
+    for case in cases:
+        request = by_id.get(case.request_id)
+        case_revision = (case.details or {}).get("request_revision")
+        outdated = (
+            request is None
+            or request.status != RequestStatus.NEEDS_CLARIFICATION
+            or case_revision != request.revision
+        )
+        if not outdated:
+            continue
+        await db.execute(
+            update(SlaCase)
+            .where(SlaCase.id == case.id, SlaCase.state.in_((SlaCaseState.OPEN, SlaCaseState.VIOLATED)))
+            .values(state=SlaCaseState.CLOSED)
+        )
+        logger.info(
+            "МС5: случай уточнения закрыт как устаревший case_id=%s request_id=%s",
+            case.id,
+            case.request_id,
+        )
+
+
 async def process_overdue(
     db: AsyncSession,
     *,
@@ -122,11 +184,14 @@ async def process_overdue(
 ) -> dict[str, list[SlaCase]]:
     """Обрабатывает просроченные ожидания ответа заказчика.
 
+    Сначала закрывает случаи, потерявшие актуальность: заявка больше не
+    ждёт уточнения (дозаполнена и ушла дальше) или сменила ревизию.
     Пока счётчик уведомлений не исчерпан — повторяет уведомление и продлевает
     дедлайн ожидания. После исчерпания — переводит случай в ESCALATED
     (эскалация оператору). Захват случая атомарным условным UPDATE
     исключает двойную обработку при перезапуске или конкурентных обработчиках.
     """
+    await _close_outdated_cases(db, now)
     repeated: list[SlaCase] = []
     escalated: list[SlaCase] = []
     for case in await _overdue_clarifications(db, now):
