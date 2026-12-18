@@ -112,9 +112,9 @@ def _temporary_preparation_failure(exc: Exception) -> bool:
     return False
 
 
-def _utc_now(now: datetime | None = None) -> datetime:
+async def _decision_time(db: AsyncSession, now: datetime | None) -> datetime:
     if now is None:
-        return datetime.now(timezone.utc)
+        return await database_now(db)
     if now.tzinfo is None:
         return now.replace(tzinfo=timezone.utc)
     return now
@@ -368,7 +368,9 @@ class AssignmentService:
 
         if not ranking_response.candidates:
             return _PreparedAssignment(
-                escalation_reason=EscalationReason.NO_CANDIDATES,
+                escalation_reason=(
+                    EscalationReason.NO_ROUTE if ranking_response.no_route else EscalationReason.NO_CANDIDATES
+                ),
                 details={"rules_version": ranking_response.rules_version},
             )
 
@@ -439,11 +441,11 @@ class AssignmentService:
         now: datetime | None = None,
     ) -> Assignment:
         """Фиксирует согласие исполнителя и завершает подбор (dispatching -> assigned)."""
-        current_time = _utc_now(now)
         expired_error = False
 
         async with self._sessions.begin() as db:
             assignment = await self._load_assignment_for_update(db, assignment_id)
+            current_time = await _decision_time(db, now)
             attempt = self._find_attempt(assignment, attempt_id)
             action = _PendingM5Action()
 
@@ -544,11 +546,11 @@ class AssignmentService:
         now: datetime | None = None,
     ) -> Assignment:
         """Фиксирует отказ исполнителя и переводит каскад к следующему кандидату."""
-        current_time = _utc_now(now)
         expired_error = False
 
         async with self._sessions.begin() as db:
             assignment = await self._load_assignment_for_update(db, assignment_id)
+            current_time = await _decision_time(db, now)
             attempt = self._find_attempt(assignment, attempt_id)
             action = _PendingM5Action()
 
@@ -602,16 +604,15 @@ class AssignmentService:
         now: datetime | None = None,
     ) -> list[uuid.UUID]:
         """Обрабатывает просроченные офферы и истёкшие SLA-окна по всем активным подборам."""
-        current_time = _utc_now(now)
-
-        expired_attempt_exists = exists(
-            select(AssignmentAttempt.id).where(
-                AssignmentAttempt.assignment_id == Assignment.id,
-                AssignmentAttempt.status == AttemptStatus.OFFERED,
-                AssignmentAttempt.expires_at <= current_time,
-            )
-        )
         async with self._sessions() as db:
+            current_time = await _decision_time(db, now)
+            expired_attempt_exists = exists(
+                select(AssignmentAttempt.id).where(
+                    AssignmentAttempt.assignment_id == Assignment.id,
+                    AssignmentAttempt.status == AttemptStatus.OFFERED,
+                    AssignmentAttempt.expires_at <= current_time,
+                )
+            )
             assignment_ids = list(
                 (
                     await db.scalars(
@@ -631,10 +632,16 @@ class AssignmentService:
             changed = False
 
             async with self._sessions.begin() as db:
-                assignment = await self._load_assignment_for_update(db, assignment_id)
+                try:
+                    assignment = await self._load_assignment_for_update(db, assignment_id, skip_locked=True)
+                except AssignmentNotFoundError:
+                    # Строка занята другим воркером или обработчиком ответа.
+                    continue
                 if assignment.status != AssignmentStatus.SEARCHING:
                     continue
 
+                if now is None:
+                    current_time = await database_now(db)
                 window_expired = current_time >= assignment.window_expires_at
                 for attempt in assignment.attempts:
                     if attempt.status == AttemptStatus.OFFERED and (
@@ -700,11 +707,13 @@ class AssignmentService:
         self,
         db: AsyncSession,
         assignment_id: uuid.UUID,
+        *,
+        skip_locked: bool = False,
     ) -> Assignment:
         assignment = await db.scalar(
             select(Assignment)
             .where(Assignment.id == assignment_id)
-            .with_for_update()
+            .with_for_update(skip_locked=skip_locked)
             .options(
                 selectinload(Assignment.attempts),
                 selectinload(Assignment.recommendation),

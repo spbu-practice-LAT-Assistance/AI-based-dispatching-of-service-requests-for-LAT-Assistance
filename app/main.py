@@ -24,14 +24,14 @@ from routers.escalations import router as escalations_router
 from routers.requests import router as requests_router
 from routers.routing import router as routing_router
 from routers.sla import router as sla_router
-from services.assignment_service import AssignmentService
 from services.assignment_clarification import AwaitingOperator
+from services.assignment_service import AssignmentService
+from services.contractor_binding import sync_delivery_chats
 from services.dispatch_recovery import DispatchRecovery
 from services import clarification as clarification_service
 from services import module5_client
 from services import sla as sla_service
 
-TIMEOUT_POLL_INTERVAL_SECONDS = 5.0
 
 
 async def _assignment_timeout_watcher() -> None:
@@ -39,7 +39,7 @@ async def _assignment_timeout_watcher() -> None:
     service = AssignmentService(database.async_session)
     while True:
         try:
-            await asyncio.sleep(TIMEOUT_POLL_INTERVAL_SECONDS)
+            await asyncio.sleep(settings.DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS)
             await service.process_expired_attempts()
         except asyncio.CancelledError:
             raise
@@ -93,15 +93,21 @@ async def _clarification_watcher() -> None:
                     wait_seconds=settings.CLARIFICATION_WAIT_SECONDS,
                     max_notices=settings.CLARIFICATION_MAX_NOTICES,
                 )
-                handled = started + outcome["repeated"] + outcome["escalated"]
+                handled = (
+                    started
+                    + outcome["repeated"]
+                    + outcome["escalated"]
+                    + outcome["closed"]
+                )
                 if handled:
                     await db.commit()
                     logging.getLogger(__name__).info(
                         "МС5: уточнения у заказчиков — новых: %s, повторных: %s, "
-                        "эскалаций оператору: %s",
+                        "эскалаций оператору: %s, закрыто устаревших: %s",
                         len(started),
                         len(outcome["repeated"]),
                         len(outcome["escalated"]),
+                        len(outcome["closed"]),
                     )
                     for case in outcome["escalated"]:
                         await module5_client.push_operator_case(db, case)
@@ -117,6 +123,9 @@ async def _clarification_watcher() -> None:
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # После загрузки исполнителей и до запуска обработки заявок.
+    async with database.async_session.begin() as db:
+        await sync_delivery_chats(db, settings.TELEGRAM_CONTRACTOR_CHAT_ID)
     await redis_client.connect_redis()
     tasks = [asyncio.create_task(_assignment_timeout_watcher())]
     if settings.SLA_OVERDUE_CHECK_ENABLED:

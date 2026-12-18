@@ -77,6 +77,7 @@ class Module3RankingClient:
             raise RankingServiceError(result.reason or result.status.value)
         return RankingResponse(
             rules_version=result.rules_version,
+            no_route=result.status == RouteStatus.NO_ROUTE,
             candidates=[
                 RankedCandidate(
                     contractor_id=item.contractor_id,

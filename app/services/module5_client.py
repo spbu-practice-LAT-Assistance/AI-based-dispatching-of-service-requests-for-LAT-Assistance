@@ -47,14 +47,100 @@ async def _resolve_contractor_chat(db: AsyncSession, contractor_id: str) -> int 
         return None
 
 
-async def push_operator_case(db: AsyncSession, case) -> None:
-    """Пуш SLA-случая операторам в Telegram (фоном, не ломает основной поток).
+async def _resolve_customer_chat(db: AsyncSession, request_id) -> int | None:
+    """Привязанный Telegram-чат заказчика заявки; None при сбое запроса."""
+    from models.request import ServiceRequest
 
+    try:
+        result = await db.execute(
+            select(ServiceRequest.telegram_chat_id).where(ServiceRequest.id == request_id)
+        )
+        return result.scalar_one_or_none()
+    except Exception:
+        logger.exception(
+            "МС5: не удалось получить telegram_chat_id заказчика request_id=%s",
+            request_id,
+        )
+        return None
+
+
+async def _push_customer(db: AsyncSession, request_id, text: str, label: str) -> None:
+    """Планирует пуш заказчику; без токена бота или чата — только журнал."""
+    token = settings.TELEGRAM_CLIENT_BOT_TOKEN
+    if token is None:
+        logger.info(
+            "МС5: %s request_id=%s пропущен: токен client-бота не задан",
+            label,
+            request_id,
+        )
+        return
+    chat_id = await _resolve_customer_chat(db, request_id)
+    if chat_id is None:
+        logger.info(
+            "МС5: %s request_id=%s пропущен: чат заказчика не привязан",
+            label,
+            request_id,
+        )
+        return
+    telegram_notify.schedule_message(
+        token.get_secret_value(),
+        chat_id,
+        text,
+        timeout=settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
+        label=label,
+    )
+
+
+async def push_customer_assigned(db: AsyncSession, event: AssignmentConfirmedEvent) -> None:
+    """Пуш заказчику о назначении исполнителя (в т.ч. когда ETA не передан)."""
+    contractor_name = None
+    try:
+        contractor = await db.get(Contractor, event.contractor_id)
+        if contractor is not None:
+            contractor_name = contractor.name
+    except Exception:
+        logger.exception(
+            "МС5: не удалось получить имя подрядчика %s", event.contractor_id
+        )
+    text = telegram_notify.format_customer_assigned_message(
+        request_id=event.request_id,
+        contractor_name=contractor_name,
+        eta_minutes=event.estimated_arrival_minutes,
+        price=event.estimated_price,
+    )
+    await _push_customer(db, event.request_id, text, "назначение заказчику")
+
+
+async def push_customer_escalated(db: AsyncSession, case) -> None:
+    """Пуш заказчику о передаче заявки оператору (все виды эскалаций)."""
+    reason = (
+        case.violation_reason.value
+        if case.violation_reason is not None
+        else "unknown"
+    )
+    text = telegram_notify.format_customer_escalation_message(
+        request_id=case.request_id, reason=reason
+    )
+    await _push_customer(db, case.request_id, text, "эскалация заказчику")
+
+
+async def push_customer_completed(db: AsyncSession, request_id) -> None:
+    """Пуш заказчику о завершении заказа."""
+    text = telegram_notify.format_customer_completed_message(request_id=request_id)
+    await _push_customer(db, request_id, text, "завершение заказчику")
+
+
+async def push_operator_case(db: AsyncSession, case) -> None:
+    """Пуш SLA-случая операторам и заказчику в Telegram (фоном).
+
+    Заказчику дополнительно уходит понятное уведомление о передаче
+    заявки оператору — независимо от настроек операторского бота.
     Ничего не делает, если токен операторского бота не задан или список
     операторских чатов пуст: уведомление уже есть в log. Сводка по заявке
     и контакты исполнителя подтягиваются из БД; при сбое запроса пуш
     уходит с базовым текстом.
     """
+    await push_customer_escalated(db, case)
     token = settings.TELEGRAM_OPERATOR_BOT_TOKEN
     chat_ids = settings.TELEGRAM_OPERATOR_CHAT_IDS
     if token is None or not chat_ids:
@@ -148,6 +234,7 @@ async def collect_request_context(db: AsyncSession, case) -> dict:
 # Маппинг причин эскалации модуля 2 на хранимые причины SlaCase.
 # Оригинальное значение дополнительно сохраняется в details["source_reason"].
 REASON_MAP: dict[EscalationReason, SlaViolationReason] = {
+    EscalationReason.NO_ROUTE: SlaViolationReason.NO_ROUTE,
     EscalationReason.NO_CANDIDATES: SlaViolationReason.NO_ELIGIBLE_CONTRACTORS,
     EscalationReason.ALL_CANDIDATES_EXHAUSTED: SlaViolationReason.CANDIDATES_EXHAUSTED,
     EscalationReason.WINDOW_TIMEOUT: SlaViolationReason.SLA_WINDOW_EXPIRED,
@@ -173,12 +260,13 @@ class Module5ClientImpl:
         только если модуль 2 её передал.
         """
         message_id = f"sla-offer-{uuid.uuid4().hex[:10]}"
-        token = settings.TELEGRAM_CONTRACTOR_BOT_TOKEN
-        if token is not None:
+        secret = settings.TELEGRAM_CONTRACTOR_BOT_TOKEN
+        token = secret.get_secret_value().strip() if secret is not None else ""
+        if token:
             chat_id = await _resolve_contractor_chat(db, offer.contractor_id)
             if chat_id is not None:
                 telegram_notify.schedule_offer(
-                    token.get_secret_value(),
+                    token,
                     chat_id,
                     offer,
                     settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
@@ -217,11 +305,13 @@ class Module5ClientImpl:
     async def notify_assigned(self, db: AsyncSession, event: AssignmentConfirmedEvent) -> None:
         """Запускает SLA-контроль исполнения: дедлайн = assigned_at + ETA прибытия.
 
-        Без ETA контроль не открывается: контролировать нечего.
-        Согласованная стоимость заказа (estimated_price) сохраняется
-        в деталях открываемого случая для контекста SLA-мониторинга;
-        если модуль 2 её не передал, details не заполняются.
+        Заказчику пуш о назначении уходит всегда, даже без ETA. Без ETA
+        контроль не открывается: контролировать нечего. Согласованная
+        стоимость заказа (estimated_price) сохраняется в деталях открываемого
+        случая для контекста SLA-мониторинга; если модуль 2 её не передал,
+        details не заполняются.
         """
+        await push_customer_assigned(db, event)
         if event.estimated_arrival_minutes is None:
             logger.info(
                 "МС5: назначение request_id=%s без ETA, контроль исполнения не открыт",

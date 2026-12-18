@@ -1,7 +1,7 @@
-"""Доставка уведомлений исполнителям через Telegram (модуль 5).
+"""Доставка уведомлений исполнителям, операторам и заказчикам через Telegram (модуль 5).
 
 Бэкенд — единственный отправитель уведомлений. Если токен не задан
-или у исполнителя нет привязанного chat_id, уведомление остаётся в log.
+или у получателя нет привязанного chat_id, уведомление остаётся в log.
 Отправка выполняется фоновой задачей и не блокирует каскад подбора:
 сбой Telegram API не откатывает транзакцию модуля 2.
 
@@ -30,7 +30,9 @@ OPERATOR_RESOLVE_PREFIX = "res"
 
 def callback_data(prefix: str, offer: OfferNotification) -> str:
     """Callback-строка кнопки оффера; формат зафиксирован с contractor_bot."""
-    return f"{prefix}:{offer.assignment_id}:{offer.attempt_id}"
+    # Два UUID превышают лимит 64 байта. Бот получает assignment_id
+    # только из активных предложений отправителя на /contractors/me/active.
+    return f"{prefix}:{offer.attempt_id}"
 
 
 def operator_keyboard(case_id: str, request_id: str, *, answer_required: bool = False) -> dict[str, Any]:
@@ -150,7 +152,8 @@ def format_offer_message(offer: OfferNotification) -> str:
         else ""
     )
     return (
-        "🚛 Новый заказ\n"
+        f"🚛 Новый заказ №{str(offer.request_id)[:8]}\n"
+        f"Исполнитель: {offer.company_name}\n"
         f"Город: {offer.city}\n"
         f"Откуда: {offer.location_address}\n"
         f"Куда: {offer.destination_address}\n"
@@ -158,6 +161,65 @@ def format_offer_message(offer: OfferNotification) -> str:
         f"⏱ До заказчика: {eta_minutes}\n"
         f"{price_line}"
         f"⏳ Оффер действует до {offer.expires_at:%H:%M:%S} UTC"
+    )
+
+
+# Понятные формулировки причин эскалации для сообщений заказчику.
+CUSTOMER_REASON_LABELS = {
+    "no_eligible_contractors": "не найдены подходящие исполнители",
+    "candidates_exhausted": "все исполнители отклонили предложение",
+    "sla_window_expired": "истекло время ожидания ответа",
+    "provider_error": "временный сбой сервиса подбора",
+    "execution_overdue": "исполнитель задерживает заказ",
+    "needs_clarification": "нужно уточнить данные заявки",
+}
+
+
+def short_request_id(request_id) -> str:
+    """Короткий номер заявки для пользовательских сообщений."""
+    return str(request_id)[:8]
+
+
+def format_customer_assigned_message(
+    *,
+    request_id,
+    contractor_name: str | None = None,
+    eta_minutes: int | None = None,
+    price: float | None = None,
+) -> str:
+    """Текст пуша заказчику о назначении исполнителя.
+
+    ETA и стоимость включаются только если их передал модуль 2.
+    """
+    who = f": {contractor_name}" if contractor_name else ""
+    lines = [
+        "✅ Исполнитель найден",
+        f"По вашей заявке №{short_request_id(request_id)} назначен исполнитель{who}.",
+    ]
+    if eta_minutes is not None:
+        lines.append(f"Прибудет примерно через {eta_minutes} мин.")
+    if price is not None:
+        lines.append(f"Согласованная стоимость: {price:.0f} ₽")
+    return "\n".join(lines)
+
+
+def format_customer_escalation_message(*, request_id, reason: str) -> str:
+    """Текст пуша заказчику о передаче заявки оператору с понятной причиной."""
+    label = CUSTOMER_REASON_LABELS.get(reason, "требуется участие оператора")
+    return (
+        "⚠️ Заявка передана оператору\n"
+        f"Заявка №{short_request_id(request_id)} передана оператору.\n"
+        f"Причина: {label}.\n"
+        "Оператор свяжется с вами, если потребуются уточнения."
+    )
+
+
+def format_customer_completed_message(*, request_id) -> str:
+    """Текст пуша заказчику о завершении заказа."""
+    return (
+        "🎉 Заказ завершён\n"
+        f"Заявка №{short_request_id(request_id)} выполнена. "
+        "Спасибо, что воспользовались сервисом!"
     )
 
 

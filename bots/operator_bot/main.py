@@ -40,7 +40,7 @@ TOKEN = os.getenv("BOT_TOKEN", "").strip()
 OPERATOR_CHATS = set(json.loads(os.getenv("TELEGRAM_OPERATOR_CHAT_IDS") or "[]"))
 
 if not TOKEN:
-    log.error("BOT_TOKEN не задан: укажите токен operator-бота в переменной окружения")
+    log.error("Укажите TELEGRAM_OPERATOR_BOT_TOKEN в .env для запуска бота оператора через Compose")
     sys.exit(1)
 
 bot = Bot(token=TOKEN)
