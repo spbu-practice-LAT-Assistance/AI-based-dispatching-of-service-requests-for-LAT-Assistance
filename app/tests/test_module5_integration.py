@@ -159,6 +159,12 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                     attempt.expires_at = now - attempt_shift
 
     async def test_late_completion_after_violation_releases_slot_once(self):
+        await self.check_late_completion(operator_closed=False)
+
+    async def test_late_completion_after_operator_closed_escalation(self):
+        await self.check_late_completion(operator_closed=True)
+
+    async def check_late_completion(self, *, operator_closed):
         cid = str(uuid.uuid4())
         await self.add_contractor(cid)
         rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
@@ -171,6 +177,10 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
             await db.flush()
             await sla.mark_overdue_violations(db, now)
         self.assertEqual((await self.sla_cases_of(rid))[0].state, SlaCaseState.VIOLATED)
+        if operator_closed:
+            response = await self.post(f"/api/v1/escalations/{case.id}/resolve")
+            self.assertEqual(response.status_code, 200)
+            operator_closed_at = (await self.sla_cases_of(rid))[0].closed_at
         url = f"/api/v1/requests/{rid}/complete"
         with patch.object(database, "async_session", self.sessions):
             replies = await asyncio.gather(self.client.post(url), self.client.post(url))
@@ -178,7 +188,11 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
         self.assertFalse(next(r for r in replies if r.is_success).json()["deadline_met"])
         closed, = await self.sla_cases_of(rid)
         self.assertEqual(closed.violation_reason, SlaViolationReason.EXECUTION_OVERDUE)
-        self.assertEqual(closed.state, SlaCaseState.RESOLVED)
+        if operator_closed:
+            self.assertEqual(closed.state, SlaCaseState.CLOSED)
+            self.assertEqual(closed.closed_at, operator_closed_at)
+        else:
+            self.assertEqual(closed.state, SlaCaseState.RESOLVED)
         async with self.sessions() as db:
             self.assertEqual((await db.get(Contractor, cid)).active_requests_count, 0)
             self.assertEqual(len((await db.scalars(select(ContractorOrder))).all()), 1)
