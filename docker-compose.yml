@@ -63,8 +63,21 @@ services:
       context: ./bots/operator_bot
     restart: "no"
     environment:
-      BOT_TOKEN: ${OPERATOR_BOT_TOKEN:-}
+      BOT_TOKEN: ${TELEGRAM_OPERATOR_BOT_TOKEN:-}
       TELEGRAM_OPERATOR_CHAT_IDS: ${TELEGRAM_OPERATOR_CHAT_IDS:-[]}
+      API_BASE: http://app:8000
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - lat_network
+
+  contractor-bot:
+    build:
+      context: ./bots/contractor_bot
+    restart: on-failure:3
+    environment:
+      BOT_TOKEN: ${TELEGRAM_CONTRACTOR_BOT_TOKEN:-}
       API_BASE: http://app:8000
     depends_on:
       app:
@@ -78,7 +91,7 @@ services:
       context: ./bots/client_bot
     restart: "no"
     environment:
-      BOT_TOKEN: ${CLIENT_BOT_TOKEN:-}
+      BOT_TOKEN: ${TELEGRAM_CLIENT_BOT_TOKEN:-}
       API_BASE: http://app:8000
     depends_on:
       app:

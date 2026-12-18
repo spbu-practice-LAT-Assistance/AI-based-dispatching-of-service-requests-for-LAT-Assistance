@@ -20,7 +20,7 @@ CITY_ALIASES: dict[str, tuple[str, ...]] = {
 }
 
 EQUIPMENT_VEHICLE_KEYWORDS: dict[str, tuple[str, ...]] = {
-    "wheel_dollies": ("подкат", "тележк", "сдвижн", "манипулятор"),
+    "wheel_dollies": ("подкатные тележки", "wheel_dollies"),
     "crane_manipulator": ("манипулятор", "кран"),
     "manipulator": ("манипулятор", "кран"),
     "flatbed": ("сдвижн", "платформ"),
@@ -92,6 +92,18 @@ def _matches_city(contractor: Contractor, city: str) -> bool:
     tokens = CITY_ALIASES.get(normalized_city, (normalized_city,))
     areas = [_normalize_text(area) for area in (contractor.service_area or [])]
     return any(token in area for area in areas for token in tokens)
+
+
+def _matches_category(contractor: Contractor, category: str) -> bool:
+    """Специализации из каталога для категорий, предлагаемых клиентским ботом."""
+    category = _normalize_text(category)
+    services = {_normalize_text(s) for s in contractor.service_types or []}
+    if category in {"light_commercial", "лкт", "легкий коммерческий автомобиль"}:
+        return bool(services & {"lcv_cmf_towing", "lcv_box_towing"})
+    if category in {"truck", "грузовой автомобиль", "грузовик"}:
+        return "truck_towing" in services or _matches_equipment(contractor, ("heavy_duty",))
+    # Обычная эвакуация уже проверена через service_types.
+    return True
 
 
 def _matches_equipment(
@@ -166,10 +178,14 @@ async def select_candidates(
         "excluded": 0,
         "service_type": 0,
         "service_area": 0,
+        "vehicle_category": 0,
         "equipment": 0,
     }
 
     has_request_coords = snapshot.location_lat is not None and snapshot.location_lon is not None
+    equipment = snapshot.equipment_requirements or ()
+    if snapshot.execution_conditions.wheels_locked and "wheel_dollies" not in equipment:
+        equipment = (*equipment, "wheel_dollies")
     eligible: list[tuple[Contractor, float | None]] = []
 
     for contractor in available_contractors:
@@ -182,7 +198,10 @@ async def select_candidates(
         if not _matches_city(contractor, snapshot.city):
             rejected_counts["service_area"] += 1
             continue
-        if not _matches_equipment(contractor, snapshot.equipment_requirements):
+        if not _matches_category(contractor, snapshot.vehicle_category):
+            rejected_counts["vehicle_category"] += 1
+            continue
+        if not _matches_equipment(contractor, equipment):
             rejected_counts["equipment"] += 1
             continue
 

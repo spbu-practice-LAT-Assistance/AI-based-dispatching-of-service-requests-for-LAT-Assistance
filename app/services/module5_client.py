@@ -234,6 +234,7 @@ async def collect_request_context(db: AsyncSession, case) -> dict:
 # Маппинг причин эскалации модуля 2 на хранимые причины SlaCase.
 # Оригинальное значение дополнительно сохраняется в details["source_reason"].
 REASON_MAP: dict[EscalationReason, SlaViolationReason] = {
+    EscalationReason.NO_ROUTE: SlaViolationReason.NO_ROUTE,
     EscalationReason.NO_CANDIDATES: SlaViolationReason.NO_ELIGIBLE_CONTRACTORS,
     EscalationReason.ALL_CANDIDATES_EXHAUSTED: SlaViolationReason.CANDIDATES_EXHAUSTED,
     EscalationReason.WINDOW_TIMEOUT: SlaViolationReason.SLA_WINDOW_EXPIRED,
@@ -259,12 +260,13 @@ class Module5ClientImpl:
         только если модуль 2 её передал.
         """
         message_id = f"sla-offer-{uuid.uuid4().hex[:10]}"
-        token = settings.TELEGRAM_CONTRACTOR_BOT_TOKEN
-        if token is not None:
+        secret = settings.TELEGRAM_CONTRACTOR_BOT_TOKEN
+        token = secret.get_secret_value().strip() if secret is not None else ""
+        if token:
             chat_id = await _resolve_contractor_chat(db, offer.contractor_id)
             if chat_id is not None:
                 telegram_notify.schedule_offer(
-                    token.get_secret_value(),
+                    token,
                     chat_id,
                     offer,
                     settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,

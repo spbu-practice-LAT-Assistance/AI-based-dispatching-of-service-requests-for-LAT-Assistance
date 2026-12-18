@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
@@ -24,7 +25,7 @@ router = APIRouter(prefix="/api/v1/contractors", tags=["Исполнители (
     summary="Привязать Telegram-чат исполнителя",
     responses={
         404: {"description": "Исполнитель не найден"},
-        409: {"description": "Чат уже привязан к другому исполнителю"},
+        409: {"description": "Чат или исполнитель уже привязан, либо номер неоднозначен"},
         422: {"description": "Не передан ни код подрядчика, ни телефон"},
     },
 )
@@ -40,13 +41,19 @@ async def bind_contractor(
             phone=payload.phone,
         )
     except binding_service.ContractorBindingError as exc:
-        code = (
-            status.HTTP_404_NOT_FOUND
-            if exc.code == "contractor_not_found"
-            else status.HTTP_409_CONFLICT
-        )
+        code = {
+            "contractor_not_found": status.HTTP_404_NOT_FOUND,
+            "contractor_identifier_required": status.HTTP_422_UNPROCESSABLE_CONTENT,
+        }.get(exc.code, status.HTTP_409_CONFLICT)
         raise HTTPException(status_code=code, detail=exc.code) from None
-    await db.commit()
+    try:
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        # Два параллельных /bind для разных исполнителей из одного чата.
+        if getattr(exc.orig, "sqlstate", None) != "23505":
+            raise
+        raise HTTPException(status_code=409, detail="chat_already_bound") from None
     return ContractorBindResponse(
         contractor_id=contractor.id,
         name=contractor.name,
@@ -65,7 +72,7 @@ async def set_availability(
     db: AsyncSession = Depends(get_db, scope="function"),
 ) -> ContractorAvailabilityResponse:
     try:
-        contractor = await binding_service.set_availability(
+        profile = await binding_service.set_availability(
             db, payload.telegram_chat_id, payload.is_available
         )
     except binding_service.ContractorBindingError as exc:
@@ -73,11 +80,7 @@ async def set_availability(
             status_code=status.HTTP_404_NOT_FOUND, detail=exc.code
         ) from None
     await db.commit()
-    return ContractorAvailabilityResponse(
-        contractor_id=contractor.id,
-        name=contractor.name,
-        is_available=contractor.is_available,
-    )
+    return profile
 
 
 @router.get(

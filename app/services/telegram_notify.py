@@ -30,7 +30,9 @@ OPERATOR_RESOLVE_PREFIX = "res"
 
 def callback_data(prefix: str, offer: OfferNotification) -> str:
     """Callback-строка кнопки оффера; формат зафиксирован с contractor_bot."""
-    return f"{prefix}:{offer.assignment_id}:{offer.attempt_id}"
+    # Два UUID превышают лимит 64 байта. Бот получает assignment_id
+    # только из активных предложений отправителя на /contractors/me/active.
+    return f"{prefix}:{offer.attempt_id}"
 
 
 def operator_keyboard(case_id: str, request_id: str, *, answer_required: bool = False) -> dict[str, Any]:
@@ -150,7 +152,8 @@ def format_offer_message(offer: OfferNotification) -> str:
         else ""
     )
     return (
-        "🚛 Новый заказ\n"
+        f"🚛 Новый заказ №{str(offer.request_id)[:8]}\n"
+        f"Исполнитель: {offer.company_name}\n"
         f"Город: {offer.city}\n"
         f"Откуда: {offer.location_address}\n"
         f"Куда: {offer.destination_address}\n"

@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import Field, SecretStr, model_validator
+from pydantic import AliasChoices, Field, SecretStr, field_validator, model_validator
 
 from nlp_config import NLPSettings
 from schemas.routing import RoutingProvider
@@ -26,9 +26,16 @@ class Settings(NLPSettings):
     SELECTION_RANKING_PROVIDER: Literal["module3"] = "module3"
     SELECTION_NOTIFICATION_PROVIDER: Literal["module5"] = "module5"
     SELECTION_CANDIDATES_LIMIT: int = Field(default=10, ge=1, le=50)
-    SELECTION_ATTEMPT_TIMEOUT_SECONDS: int = Field(default=60, ge=5, le=300)
-    SELECTION_WINDOW_TIMEOUT_SECONDS: int = Field(default=240, ge=30, le=600)
+    SELECTION_ATTEMPT_TIMEOUT_SECONDS: int = Field(
+        default=60, ge=5, le=300,
+        validation_alias=AliasChoices("SELECTION_ATTEMPT_TIMEOUT_SECONDS", "DISPATCH_ATTEMPT_TIMEOUT_SECONDS"),
+    )
+    SELECTION_WINDOW_TIMEOUT_SECONDS: int = Field(
+        default=240, ge=30, le=600,
+        validation_alias=AliasChoices("SELECTION_WINDOW_TIMEOUT_SECONDS", "DISPATCH_SLA_WINDOW_SECONDS"),
+    )
 
+    DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS: float = Field(default=5, gt=0, le=60, allow_inf_nan=False)
     DISPATCH_PREPARATION_SECONDS: int = Field(default=45, ge=3, le=120)
     DISPATCH_FINALIZATION_RESERVE_SECONDS: int = Field(default=5, ge=1, le=20)
     DISPATCH_LEASE_SECONDS: int = Field(default=12, ge=2, le=60)
@@ -48,10 +55,16 @@ class Settings(NLPSettings):
     # Настройки модуля 5 (доставка уведомлений ботам через Telegram).
     # У каждого бота свой токен: два поллера на одном токене конфликтуют.
     TELEGRAM_CONTRACTOR_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    TELEGRAM_CONTRACTOR_CHAT_ID: int | None = Field(default=None, gt=0, lt=2**52)
     TELEGRAM_OPERATOR_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
     TELEGRAM_CLIENT_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
     TELEGRAM_OPERATOR_CHAT_IDS: list[int] = Field(default_factory=list)
     TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
+
+    @field_validator("TELEGRAM_CONTRACTOR_CHAT_ID", mode="before")
+    @classmethod
+    def empty_chat_id(cls, value):
+        return None if isinstance(value, str) and not value.strip() else value
 
     @model_validator(mode="after")
     def validate_dispatch_budget(self) -> "Settings":

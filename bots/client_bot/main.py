@@ -393,7 +393,7 @@ async def answer(message: Message, state: FSMContext) -> None:
 async def main() -> None:
     token = os.environ.get("BOT_TOKEN", "").strip()
     if not token:
-        log.error("Укажите CLIENT_BOT_TOKEN для запуска клиентского бота")
+        log.error("Укажите TELEGRAM_CLIENT_BOT_TOKEN в .env для запуска клиентского бота через Compose")
         return
     api_base = os.environ.get("API_BASE", "http://app:8000").rstrip("/")
     dispatcher = Dispatcher(events_isolation=SimpleEventIsolation())

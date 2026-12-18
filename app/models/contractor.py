@@ -67,12 +67,9 @@ class Contractor(Base):
         Boolean, nullable=False, default=True, server_default=text("true"), index=True,
     )
 
-    # --- Привязка Telegram-чата для доставки офферов (модуль 5) ---
-    telegram_chat_id: Mapped[int | None] = mapped_column(
-        BigInteger,
-        nullable=True,
-        unique=True,
-    )
+    # Личная привязка сохраняется, даже когда предложения направляются в общий чат.
+    bound_telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, unique=True)
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger, index=True)
 
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), onupdate=func.now())

@@ -27,6 +27,8 @@ class ContractorAvailabilityRequest(BaseModel):
 
 
 class ContractorAvailabilityResponse(BaseModel):
-    contractor_id: str
+    contractor_id: str | None
     name: str
     is_available: bool
+    contractor_count: int
+    available_count: int

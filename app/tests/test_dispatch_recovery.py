@@ -31,6 +31,15 @@ def settings(**overrides):
 
 
 class DispatchBudgetTest(TestCase):
+    def test_timer_options(self):
+        config = settings(DISPATCH_SLA_WINDOW_SECONDS=180, DISPATCH_ATTEMPT_TIMEOUT_SECONDS=45,
+                          DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS=2)
+        self.assertEqual(config.SELECTION_WINDOW_TIMEOUT_SECONDS, 180)
+        self.assertEqual(config.SELECTION_ATTEMPT_TIMEOUT_SECONDS, 45)
+        self.assertEqual(config.DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS, 2)
+        with self.assertRaises(ValidationError):
+            settings(DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS=0)
+
     def test_default_and_shorter_cascade_budgets_are_valid(self):
         self.assertEqual(settings().dispatch_budget_seconds, 45)
         self.assertEqual(settings(SELECTION_WINDOW_TIMEOUT_SECONDS=30).dispatch_budget_seconds, 30)
@@ -511,7 +520,11 @@ class DispatchRecoveryPostgresTest(fixtures.RequestProcessingPostgresFixture):
             request = await db.get(fixtures.ServiceRequest, request_id, with_for_update={"nowait": True})
             self.assertEqual(request.status, Status.DISPATCHING)
         await self.make_due(request_id)
-        await self.recovery.run_cycle()
+        # До нашей операции могут стоять более ранние задачи из других тестов.
+        # Воркер обрабатывает очередь пакетами. Проверяем именно наш результат.
+        async with asyncio.timeout(6):
+            while (await self.operation(request_id)).status == State.RUNNING:
+                await self.recovery.run_cycle()
         self.assertEqual(await self.counts(request_id), (1, 1, 1, 1))
 
     async def test_recovered_cascade_can_make_a_second_legitimate_offer(self):
