@@ -192,3 +192,19 @@ class ProcessOverdueTest(IsolatedAsyncioTestCase):
         self.assertEqual(outcome["repeated"], [])
         self.assertEqual(outcome["escalated"], [])
         db.execute.assert_awaited()
+
+    async def test_closed_outdated_case_reported_for_commit(self):
+        # Закрытый чисткой случай возвращается в outcome["closed"], чтобы
+        # вотчер закоммитил закрытие, а не откатил его как "ничего не было".
+        case = make_case(details={"notice_count": 1, "request_revision": 3})
+        request = make_request(id=case.request_id, status="cancelled")
+        db = AsyncMock()
+        db.scalars.side_effect = [[case], [request], []]
+
+        outcome = await clarification.process_overdue(
+            db, now=T0, wait_seconds=WAIT_SECONDS, max_notices=2
+        )
+        self.assertEqual(outcome["closed"], [case])
+        self.assertEqual(case.state, SlaCaseState.CLOSED)
+        self.assertEqual(outcome["repeated"], [])
+        self.assertEqual(outcome["escalated"], [])

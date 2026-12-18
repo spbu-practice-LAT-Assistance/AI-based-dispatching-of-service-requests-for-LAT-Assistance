@@ -6,6 +6,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from database import get_db
 from models.assignment import Assignment, AssignmentStatus
+from services import module5_client
 from services.assignment_completion import (
     AssignmentCompletionConflictError,
     AssignmentCompletionNotFoundError,
@@ -74,6 +75,9 @@ async def complete_request(
         successful=True,
         completed_at=completed_at,
     )
+    # Пуш заказчику — только после успешного коммита всего завершения;
+    # повторный /complete не доходит сюда (complete_execution отдаёт 409).
+    await module5_client.push_customer_completed(db, request_id)
     return {
         "request_id": str(request_id),
         "completed_at": completed_at,

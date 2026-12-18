@@ -93,15 +93,21 @@ async def _clarification_watcher() -> None:
                     wait_seconds=settings.CLARIFICATION_WAIT_SECONDS,
                     max_notices=settings.CLARIFICATION_MAX_NOTICES,
                 )
-                handled = started + outcome["repeated"] + outcome["escalated"]
+                handled = (
+                    started
+                    + outcome["repeated"]
+                    + outcome["escalated"]
+                    + outcome["closed"]
+                )
                 if handled:
                     await db.commit()
                     logging.getLogger(__name__).info(
                         "МС5: уточнения у заказчиков — новых: %s, повторных: %s, "
-                        "эскалаций оператору: %s",
+                        "эскалаций оператору: %s, закрыто устаревших: %s",
                         len(started),
                         len(outcome["repeated"]),
                         len(outcome["escalated"]),
+                        len(outcome["closed"]),
                     )
                     for case in outcome["escalated"]:
                         await module5_client.push_operator_case(db, case)

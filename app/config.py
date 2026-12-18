@@ -49,6 +49,7 @@ class Settings(NLPSettings):
     # У каждого бота свой токен: два поллера на одном токене конфликтуют.
     TELEGRAM_CONTRACTOR_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
     TELEGRAM_OPERATOR_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
+    TELEGRAM_CLIENT_BOT_TOKEN: SecretStr | None = Field(default=None, exclude=True, repr=False)
     TELEGRAM_OPERATOR_CHAT_IDS: list[int] = Field(default_factory=list)
     TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS: float = Field(default=5, gt=0, le=30, allow_inf_nan=False)
 
