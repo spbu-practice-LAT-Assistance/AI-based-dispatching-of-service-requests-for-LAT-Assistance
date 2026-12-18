@@ -130,13 +130,14 @@ async def _overdue_clarifications(db: AsyncSession, now: datetime) -> list[SlaCa
     return list(result)
 
 
-async def _close_outdated_cases(db: AsyncSession, now: datetime) -> None:
+async def _close_outdated_cases(db: AsyncSession, now: datetime) -> list[SlaCase]:
     """Закрывает случаи уточнения, по которым ответ уже не нужен.
 
     Случай теряет актуальность, если заявка больше не в статусе
-    needs_clarification (заказчик дозаполнил данные) или ревизия заявки
+    needs_clarification (дозаполнена или отменена) или ревизия заявки
     изменилась с момента открытия случая. Без этой чистки такой случай
-    эскалировался бы оператору с ложным пушем.
+    эскалировался бы оператору с ложным пушем. Возвращает закрытые
+    случаи, чтобы вызывающий код мог закоммитить изменения.
     """
     result = await db.scalars(
         select(SlaCase).where(
@@ -146,13 +147,14 @@ async def _close_outdated_cases(db: AsyncSession, now: datetime) -> None:
     )
     cases = list(result)
     if not cases:
-        return
+        return []
     requests = await db.scalars(
         select(ServiceRequest).where(
             ServiceRequest.id.in_([case.request_id for case in cases])
         )
     )
     by_id = {request.id: request for request in requests}
+    closed: list[SlaCase] = []
     for case in cases:
         request = by_id.get(case.request_id)
         case_revision = (case.details or {}).get("request_revision")
@@ -168,11 +170,14 @@ async def _close_outdated_cases(db: AsyncSession, now: datetime) -> None:
             .where(SlaCase.id == case.id, SlaCase.state.in_((SlaCaseState.OPEN, SlaCaseState.VIOLATED)))
             .values(state=SlaCaseState.CLOSED)
         )
+        case.state = SlaCaseState.CLOSED
+        closed.append(case)
         logger.info(
             "МС5: случай уточнения закрыт как устаревший case_id=%s request_id=%s",
             case.id,
             case.request_id,
         )
+    return closed
 
 
 async def process_overdue(
@@ -190,8 +195,9 @@ async def process_overdue(
     дедлайн ожидания. После исчерпания — переводит случай в ESCALATED
     (эскалация оператору). Захват случая атомарным условным UPDATE
     исключает двойную обработку при перезапуске или конкурентных обработчиках.
+    Возвращает также случаи, закрытые чисткой устаревших (closed).
     """
-    await _close_outdated_cases(db, now)
+    closed = await _close_outdated_cases(db, now)
     repeated: list[SlaCase] = []
     escalated: list[SlaCase] = []
     for case in await _overdue_clarifications(db, now):
@@ -241,4 +247,4 @@ async def process_overdue(
                 case.deadline,
             )
             escalated.append(case)
-    return {"repeated": repeated, "escalated": escalated}
+    return {"closed": closed, "repeated": repeated, "escalated": escalated}
