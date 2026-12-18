@@ -11,6 +11,7 @@ from pydantic import BaseModel, Field
 class EscalationReason(StrEnum):
     """Причины эскалации подбора в модуль 5."""
 
+    NO_ROUTE = "no_route"
     NO_CANDIDATES = "no_candidates"
     ALL_CANDIDATES_EXHAUSTED = "all_candidates_exhausted"
     WINDOW_TIMEOUT = "window_timeout"
@@ -78,6 +79,7 @@ class RankingResponse(BaseModel):
     """Ответ МС3 с ранжированным топ-10 и версией правил."""
 
     rules_version: str
+    no_route: bool = False
     candidates: list[RankedCandidate] = Field(default_factory=list)
 
 

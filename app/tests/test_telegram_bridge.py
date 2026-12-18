@@ -72,12 +72,14 @@ class OfferMessageFormatTest(IsolatedAsyncioTestCase):
         accept, reject = buttons[0], buttons[1]
         self.assertEqual(
             accept["callback_data"],
-            f"acc:{offer.assignment_id}:{offer.attempt_id}",
+            f"acc:{offer.attempt_id}",
         )
         self.assertEqual(
             reject["callback_data"],
-            f"rej:{offer.assignment_id}:{offer.attempt_id}",
+            f"rej:{offer.attempt_id}",
         )
+        for button in buttons:
+            self.assertLessEqual(len(button["callback_data"].encode()), 64)
 
 
 class SendMessageTest(IsolatedAsyncioTestCase):
@@ -115,6 +117,16 @@ class SendMessageTest(IsolatedAsyncioTestCase):
 
 
 class SendOfferChannelTest(IsolatedAsyncioTestCase):
+    async def test_empty_token_disables_delivery(self):
+        config = settings_with_token()
+        config.TELEGRAM_CONTRACTOR_BOT_TOKEN = SimpleNamespace(get_secret_value=lambda: "")
+        with patch.object(module5_client, "settings", config), patch.object(
+            module5_client, "_resolve_contractor_chat",
+        ) as lookup:
+            result = await Module5ClientImpl().send_offer(AsyncMock(), make_offer())
+        lookup.assert_not_called()
+        self.assertEqual(result.channel, "log")
+
     async def test_falls_back_to_log_without_token(self):
         result = await Module5ClientImpl().send_offer(AsyncMock(), make_offer())
         self.assertTrue(result.delivered)
@@ -295,7 +307,7 @@ def db_returning(*entities):
         entity = queue.pop(0) if queue else None
         result = Mock()
         result.scalar_one_or_none = Mock(return_value=entity)
-        result.scalars = Mock(return_value=Mock(all=Mock(return_value=[])))
+        result.scalars = Mock(return_value=Mock(all=Mock(return_value=[entity] if entity else [])))
         return result
 
     db.execute = execute

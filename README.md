@@ -37,7 +37,7 @@
 2. Соберите образ приложения по `app/pixi.lock`. Запустите отдельную PostgreSQL, подтвердите её идентичность и примените миграции до `0007_dispatch_operations`.
 3. Запустите Redis, FastAPI и мониторинг. Проверьте `/health`, один раз загрузите синтетических исполнителей в новую БД и откройте [интеграционный сценарий](docs/quickstart.md#integration-demo).
 
-Профиль демонстрации использует `NLP_PROVIDER=mock`, `ROUTING_PROVIDER=mock`, `ROUTING_DEMO_ENABLED=true`, `SELECTION_RANKING_PROVIDER=mock` и `SELECTION_NOTIFICATION_PROVIDER=module5`. Отказы и принятие моделируются вызовами API. SLA хранится локально. Реальные ключи, уведомления и клиентские данные для показа не нужны.
+Профиль демонстрации использует `NLP_PROVIDER=mock`, `ROUTING_PROVIDER=mock`, `ROUTING_DEMO_ENABLED=true`, `SELECTION_RANKING_PROVIDER=module3` и `SELECTION_NOTIFICATION_PROVIDER=module5`. Отказы и принятие моделируются вызовами API. SLA хранится локально. Реальные ключи, уведомления и клиентские данные для показа не нужны.
 
 | Интерфейс | Адрес при портах из руководства |
 | --- | --- |

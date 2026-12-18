@@ -17,10 +17,12 @@
 Уведомления и эскалации обрабатывает Module5ClientImpl модуля 5.
 """
 
+import asyncio
+import os
 import uuid
 from datetime import timedelta
 from unittest import IsolatedAsyncioTestCase, skipUnless
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
@@ -34,13 +36,19 @@ from nlp_config import NLPSettings
 
 with isolated_settings():
     import database
+    import main
+    import seed_contractors
     from config import Settings
     from main import app
     from models.assignment import Assignment, AssignmentAttempt, AssignmentStatus, AttemptStatus
     from models.contractor import Contractor, ContractorOrder, ContractorRating
     from models.request import ServiceRequest
     from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
+    from schemas.routing import RoutePlan, RouteStatus
+    from services.routing import RoutingService
+    from services.mock_ranking import MockRankingClient
     from services.assignment_service import AssignmentService
+    from services import contractor_binding, module5_client, sla, telegram_notify
     from services.module5_client import Module5ClientImpl
 
 
@@ -149,6 +157,276 @@ class Module5IntegrationPostgresTest(fixtures.RequestProcessingPostgresFixture):
                 ))).all()
                 for attempt in offered:
                     attempt.expires_at = now - attempt_shift
+
+    async def test_late_completion_after_violation_releases_slot_once(self):
+        cid = str(uuid.uuid4())
+        await self.add_contractor(cid)
+        rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        assignment = await self.service.start_assignment(rid)
+        await self.service.accept_attempt(assignment.id, assignment.attempts[0].id)
+        async with self.sessions.begin() as db:
+            case = await db.scalar(select(SlaCase).where(SlaCase.request_id == rid))
+            now = await self.db_time()
+            case.deadline = now - timedelta(seconds=1)
+            await db.flush()
+            await sla.mark_overdue_violations(db, now)
+        self.assertEqual((await self.sla_cases_of(rid))[0].state, SlaCaseState.VIOLATED)
+        url = f"/api/v1/requests/{rid}/complete"
+        with patch.object(database, "async_session", self.sessions):
+            replies = await asyncio.gather(self.client.post(url), self.client.post(url))
+        self.assertEqual(sorted(r.status_code for r in replies), [200, 409])
+        self.assertFalse(next(r for r in replies if r.is_success).json()["deadline_met"])
+        closed, = await self.sla_cases_of(rid)
+        self.assertEqual(closed.violation_reason, SlaViolationReason.EXECUTION_OVERDUE)
+        self.assertEqual(closed.state, SlaCaseState.RESOLVED)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(Contractor, cid)).active_requests_count, 0)
+            self.assertEqual(len((await db.scalars(select(ContractorOrder))).all()), 1)
+
+    async def test_parallel_accepts_only_consume_one_slot(self):
+        cid = str(uuid.uuid4())
+        await self.add_contractor(cid)
+        rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        assignment = await self.service.start_assignment(rid)
+        self.assertIsNotNone(assignment.recommendation_id)
+        url = f"/api/v1/assignments/{assignment.id}/attempts/{assignment.attempts[0].id}/accept"
+        with patch.object(database, "async_session", self.sessions):
+            replies = await asyncio.gather(self.client.post(url), self.client.post(url))
+        self.assertEqual(sorted(r.status_code for r in replies), [200, 409])
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(Contractor, cid)).active_requests_count, 1)
+        self.assertEqual(len(await self.sla_cases_of(rid)), 1)
+
+    async def test_lifespan_restart_picks_up_expired_offer_without_manual_poll(self):
+        for lat in (55.1005, 55.4):
+            await self.add_contractor(str(uuid.uuid4()), lat=lat)
+        rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        config = SELECTION_SETTINGS.model_copy(update={
+            "DISPATCH_TIMEOUT_POLL_INTERVAL_SECONDS": 0.05,
+            "DISPATCH_RECOVERY_ENABLED": False,
+            "SLA_OVERDUE_CHECK_ENABLED": False,
+            "CLARIFICATION_CHECK_ENABLED": False,
+        })
+        with (
+            patch.object(main, "settings", config),
+            patch.object(database, "async_session", self.sessions),
+            patch.object(main.redis_client, "connect_redis", new_callable=AsyncMock),
+            patch.object(main.redis_client, "disconnect_redis", new_callable=AsyncMock),
+            patch.object(main, "engine", new=AsyncMock()),
+        ):
+            async with main.lifespan(app):
+                assignment = await self.service.start_assignment(rid)
+            await self.move_attempt_clock(assignment.id, attempt_shift=timedelta(seconds=1))
+            async with main.lifespan(app):
+                async with asyncio.timeout(5):
+                    while len(await self.attempts_of(assignment.id)) == 1:
+                        await asyncio.sleep(0.05)
+            attempts = await self.attempts_of(assignment.id)
+            self.assertEqual([a.status for a in attempts], [AttemptStatus.TIMEOUT, AttemptStatus.OFFERED])
+
+    async def test_restart_parallel_watchers_and_late_accept(self):
+        for lat in (55.1005, 55.4):
+            await self.add_contractor(str(uuid.uuid4()), lat=lat)
+        rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        assignment = await self.service.start_assignment(rid)
+        first = assignment.attempts[0]
+        await self.move_attempt_clock(assignment.id, attempt_shift=timedelta(seconds=1))
+        workers = [AssignmentService(self.sessions, app_settings=SELECTION_SETTINGS) for _ in range(2)]
+        async with self.sessions.begin() as db:
+            await db.get(Assignment, assignment.id, with_for_update=True)
+            async with asyncio.timeout(3):
+                self.assertEqual(await workers[0].process_expired_attempts(), [])
+        runs = await asyncio.gather(*(w.process_expired_attempts() for w in workers))
+        self.assertEqual(runs[0] + runs[1], [assignment.id])
+        self.assertEqual(await workers[0].process_expired_attempts(), [])
+        late = await self.post(f"/api/v1/assignments/{assignment.id}/attempts/{first.id}/accept")
+        self.assertEqual(late.status_code, 409)
+        one, two = await self.attempts_of(assignment.id)
+        self.assertEqual((one.status, two.status), (AttemptStatus.TIMEOUT, AttemptStatus.OFFERED))
+        self.assertNotEqual(one.contractor_id, two.contractor_id)
+        self.assertLessEqual(two.expires_at, assignment.window_expires_at)
+        self.assertIsNotNone(one.late_response_at)
+        await self.move_attempt_clock(assignment.id, attempt_shift=timedelta(seconds=1))
+        await asyncio.gather(*(w.process_expired_attempts() for w in workers))
+        case, = await self.sla_cases_of(rid)
+        self.assertEqual(case.violation_reason, SlaViolationReason.CANDIDATES_EXHAUSTED)
+
+    async def test_no_route_is_distinct_from_no_eligible_contractors(self):
+        await self.add_contractor(str(uuid.uuid4()))
+        rid = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        with patch.object(RoutingService, "plan_for_dispatch", return_value=RoutePlan(
+            status=RouteStatus.NO_ROUTE, provider="mock", reason="no_route",
+        )):
+            assignment = await self.service.start_assignment(rid)
+        self.assertEqual(assignment.escalation_reason, "no_route")
+        case, = await self.sla_cases_of(rid)
+        self.assertEqual(case.violation_reason, SlaViolationReason.NO_ROUTE)
+
+    async def test_hard_filters_before_ten_nearest_and_ranking(self):
+        valid = [str(uuid.uuid4()) for _ in range(12)]
+        for idx in reversed(range(len(valid))):
+            await self.add_contractor(valid[idx], lat=55.11 + idx / 100)
+        await self.add_contractor("busy", active_requests_count=2)
+        await self.add_contractor("wrong-city", city="Казань")
+        await self.add_contractor("passenger-only")
+        await self.add_contractor("no-dollies")
+        async with self.sessions.begin() as db:
+            for c in await db.scalars(select(Contractor)):
+                if c.id != "passenger-only":
+                    c.service_types = ["towing", "lcv_box_towing"]
+                c.vehicle_types = ["сдвижная платформа", "манипулятор"]
+                if c.id != "no-dollies":
+                    c.vehicle_types = [*c.vehicle_types, "подкатные тележки"]
+        rid = await self.ready_request(
+            location_lat=55.1, location_lon=37.2, vehicle_category="light_commercial",
+            equipment_requirements=["wheel_dollies"],
+            execution_conditions={"wheels_locked": True, "access_restricted": False},
+        )
+        ranking = MockRankingClient()
+        notifications = AsyncMock()
+        service = AssignmentService(self.sessions, ranking_client=ranking, module5_client=notifications)
+        with patch.object(ranking, "rank_candidates", wraps=ranking.rank_candidates) as rank:
+            await service.start_assignment(rid)
+        rank.assert_awaited_once()
+        self.assertEqual([c.contractor_id for c in rank.await_args.args[0].candidates], valid[:10])
+        notifications.send_offer.assert_awaited_once()
+
+    async def test_contractor_bot_http_flow(self):
+        contractor_id = str(uuid.uuid4())
+        await self.add_contractor(contractor_id)
+        async with self.sessions.begin() as db:
+            contractor = await db.get(Contractor, contractor_id)
+            contractor.contact_phone = "+7 (812) 901-11-01"
+
+        base = "/api/v1/contractors"
+        chat = {"telegram_chat_id": 321}
+        self.enterContext(patch.object(database, "async_session", self.sessions))
+
+        async def active():
+            response = await self.client.get(f"{base}/me/active", params=chat)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        for _ in range(2):
+            bound = await self.client.post(f"{base}/bind", json={**chat, "phone": "78129011101"})
+            self.assertEqual(bound.status_code, 200, bound.text)
+        other = await self.client.post(f"{base}/bind", json={
+            "telegram_chat_id": 999, "contractor_id": contractor_id,
+        })
+        self.assertEqual(other.status_code, 409)
+        for available in (False, True):
+            shift = await self.client.post(f"{base}/availability", json={**chat, "is_available": available})
+            self.assertEqual(shift.status_code, 200)
+            self.assertEqual((await active())["is_available"], available)
+
+        request_id = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        assignment = await self.service.start_assignment(request_id)
+        offer, = (await active())["offers"]
+        self.assertEqual(offer["assignment_id"], str(assignment.id))
+        self.assertEqual(offer["request_id"], str(request_id))
+        self.assertTrue(offer["location_address"])
+        url = f"/api/v1/assignments/{assignment.id}/attempts/{offer['attempt_id']}/accept"
+        accepted = await self.client.post(url)
+        self.assertEqual(accepted.status_code, 200, accepted.text)
+        self.assertEqual((await self.client.post(url)).status_code, 409)
+        state = await active()
+        self.assertFalse(state["offers"])
+        job, = state["active_assignments"]
+        self.assertEqual(job["request_id"], str(request_id))
+        self.assertEqual(job["destination_address"], offer["destination_address"])
+        completed = await self.client.post(f"/api/v1/requests/{request_id}/complete")
+        self.assertEqual(completed.status_code, 200, completed.text)
+        self.assertFalse((await active())["active_assignments"])
+
+    async def test_startup_assigns_env_chat_to_whole_catalog(self):
+        with patch.object(seed_contractors, "async_session", self.sessions):
+            await seed_contractors.seed_contractors()
+            async with self.sessions.begin() as db:
+                row = await db.scalar(select(Contractor).where(Contractor.is_available.is_(True)))
+                row.is_available = False
+                row.active_requests_count = row.max_concurrent_requests
+                rating = await db.get(ContractorRating, row.id)
+                rating.score = 45
+            await seed_contractors.seed_contractors()
+            async with self.sessions() as db:
+                loaded = await db.get(Contractor, row.id)
+                self.assertFalse(loaded.is_available)
+                self.assertEqual(loaded.active_requests_count, loaded.max_concurrent_requests)
+                self.assertEqual((await db.get(ContractorRating, row.id)).score, 45)
+        with patch.dict(os.environ, {"TELEGRAM_CONTRACTOR_CHAT_ID": "5020000001"}):
+            config = Settings(
+                _env_file=None, DATABASE_URL=SELECTION_SETTINGS.DATABASE_URL,
+                DISPATCH_RECOVERY_ENABLED=False, SLA_OVERDUE_CHECK_ENABLED=False,
+                CLARIFICATION_CHECK_ENABLED=False,
+            )
+        with (
+            patch.object(main, "settings", config),
+            patch.object(database, "async_session", self.sessions),
+            patch.object(main.redis_client, "connect_redis", new_callable=AsyncMock),
+            patch.object(main.redis_client, "disconnect_redis", new_callable=AsyncMock),
+            patch.object(main, "engine", new=AsyncMock()),
+        ):
+            async with main.lifespan(app):
+                async with self.sessions() as db:
+                    ids = (await db.scalars(select(Contractor.telegram_chat_id))).all()
+                self.assertGreater(len(ids), 1)
+                self.assertEqual(set(ids), {5020000001})
+                response = await self.client.get("/api/v1/contractors/me/active", params={
+                    "telegram_chat_id": 5020000001,
+                })
+                self.assertEqual(response.json()["contractor_count"], len(ids))
+
+    async def test_same_chat_receives_two_distinct_contractors_in_order(self):
+        first, second = str(uuid.uuid4()), str(uuid.uuid4())
+        await self.add_contractor(first)
+        await self.add_contractor(second, lat=55.4, lon=37.5)
+        self.enterContext(patch.object(database, "async_session", self.sessions))
+        base = "/api/v1/contractors"
+        chat = {"telegram_chat_id": 321}
+        bound = await self.client.post(f"{base}/bind", json={"telegram_chat_id": 456, "contractor_id": first})
+        self.assertEqual(bound.status_code, 200)
+
+        async def sync(chat_id):
+            async with self.sessions.begin() as db:
+                await contractor_binding.sync_delivery_chats(db, chat_id)
+
+        async def active():
+            response = await self.client.get(f"{base}/me/active", params=chat)
+            self.assertEqual(response.status_code, 200, response.text)
+            return response.json()
+
+        await sync(321)
+        await sync(321)
+        self.assertEqual((await active())["contractor_count"], 2)
+        for enabled in (False, True):
+            result = await self.client.post(f"{base}/availability", json={**chat, "is_available": enabled})
+            self.assertEqual(result.json()["available_count"], 2 if enabled else 0)
+
+        request_id = await self.ready_request(location_lat=55.1, location_lon=37.2)
+        self.enterContext(patch.object(module5_client, "settings", Settings(
+            _env_file=None, DATABASE_URL=SELECTION_SETTINGS.DATABASE_URL, TELEGRAM_CONTRACTOR_BOT_TOKEN="test-token",
+        )))
+        send = self.enterContext(patch.object(telegram_notify, "schedule_offer"))
+        assignment = await self.service.start_assignment(request_id)
+        for index, (candidate, action) in enumerate(((first, "reject"), (second, "accept")), 1):
+            self.assertEqual(send.call_count, index)
+            self.assertEqual(send.call_args.args[1], 321)
+            offer, = (await active())["offers"]
+            self.assertEqual(offer["contractor_id"], candidate)
+            self.assertEqual(offer["attempt_id"], str(send.call_args.args[2].attempt_id))
+            response = await self.client.post(
+                f"/api/v1/assignments/{assignment.id}/attempts/{offer['attempt_id']}/{action}"
+            )
+            self.assertEqual(response.status_code, 200, response.text)
+        job, = (await active())["active_assignments"]
+        self.assertEqual(job["contractor_id"], second)
+        self.assertEqual((await self.client.post(f"/api/v1/requests/{request_id}/complete")).status_code, 200)
+        await sync(999)
+        self.assertEqual((await self.client.get(f"{base}/me/active", params=chat)).status_code, 404)
+        await sync(None)
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(Contractor, first)).telegram_chat_id, 456)
+            self.assertIsNone((await db.get(Contractor, second)).telegram_chat_id)
 
     # --- Сценарий 1: успешный путь до пересчёта рейтинга ---
 

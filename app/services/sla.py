@@ -197,19 +197,19 @@ async def complete_execution(
 ) -> SlaCase:
     """Закрывает контроль исполнения при завершении заявки исполнителем.
 
-    Контроль исполнения открывается событием AssignmentConfirmedEvent
-    (стадия EXECUTION). Повторное завершение уже закрытого контроля
-    отклоняется: повторный вызов защищён от дублирования рейтинга.
+    Просрочка не отменяет назначение. Сохраняем исходный дедлайн и
+    violation_reason, чтобы учесть нарушение при расчёте рейтинга.
     """
     result = await db.scalars(
         select(SlaCase)
         .where(
             SlaCase.request_id == request_id,
-            SlaCase.state == SlaCaseState.OPEN,
+            SlaCase.state.in_([SlaCaseState.OPEN, SlaCaseState.VIOLATED]),
             SlaCase.stage == SlaStage.EXECUTION,
         )
         .order_by(SlaCase.created_at.desc())
         .limit(1)
+        .with_for_update()
     )
     case = result.first()
     if case is None:

@@ -64,13 +64,16 @@ async def seed_contractors() -> None:
                 "service_area": item.get("service_area", []),
                 "vehicle_types": item.get("vehicle_types", []),
                 "avg_response_minutes": item.get("avg_response_minutes"),
-                "active_requests_count": item.get("active_requests_count", 0),
                 "max_concurrent_requests": item.get("max_concurrent_requests", 1),
-                "is_available": item.get("is_available", True),
             }
 
             if existing is None:
-                session.add(Contractor(id=contractor_id, **payload))
+                # После перезапуска смена и занятость определяются текущими заказами.
+                session.add(Contractor(
+                    id=contractor_id, **payload,
+                    active_requests_count=item.get("active_requests_count", 0),
+                    is_available=item.get("is_available", True),
+                ))
                 inserted += 1
             else:
                 for key, value in payload.items():
@@ -90,9 +93,6 @@ async def seed_contractors() -> None:
                             note="Seed data",
                         )
                     )
-                else:
-                    existing_rating.score = score
-                    existing_rating.is_neutral = False
 
             raw_prices: dict[str, dict[str, Any]] = item.get("service_prices") or {}
             existing_prices = {
