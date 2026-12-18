@@ -112,7 +112,8 @@ async def create_request(
         "source_channel": SourceChannel(payload.source_channel.value),
         "priority": Priority(payload.priority.value),
     }
-    request_obj = ServiceRequest(**values, revision=1, field_sources=structured_sources({}, supplied, 1))
+    inputs = {field: value for field, value in supplied.items() if field != "telegram_chat_id"}
+    request_obj = ServiceRequest(**values, revision=1, field_sources=structured_sources({}, inputs, 1))
     db.add(request_obj)
     await record_status_transition(db, request_obj, RequestStatus.NEW, "request_created")
     return await flush_request(db, request_obj)

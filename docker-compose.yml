@@ -72,6 +72,20 @@ services:
     networks:
       - lat_network
 
+  client-bot:
+    profiles: ["client-bot"]
+    build:
+      context: ./bots/client_bot
+    restart: "no"
+    environment:
+      BOT_TOKEN: ${CLIENT_BOT_TOKEN:-}
+      API_BASE: http://app:8000
+    depends_on:
+      app:
+        condition: service_healthy
+    networks:
+      - lat_network
+
   prometheus:
     # Prometheus 3.16.0
     image: prom/prometheus@sha256:e04987641b57704f408e31f6373ba4138ecf27cb4a165d24aabb6c38fddd0f06
