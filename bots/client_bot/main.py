@@ -52,10 +52,27 @@ CHOICES = {
     "access_restricted": {"yes": "Да", "no": "Нет"},
     "raw_text": {"skip": "Пропустить"},
 }
+VEHICLE_CATEGORY_ALIASES = {
+    "легковой автомобиль": "passenger_car",
+    "легковая машина": "passenger_car",
+    "легковое авто": "passenger_car",
+    "легковой": "passenger_car",
+    "легковая": "passenger_car",
+    "легкий коммерческий автомобиль": "light_commercial",
+    "легкий коммерческий транспорт": "light_commercial",
+    "грузовой автомобиль": "truck",
+    "грузовая машина": "truck",
+    "грузовик": "truck",
+}
 POINTS = {"pickup_point", "destination_point"}
 FLAGS = {"wheels_locked", "access_restricted"}
 ADDRESS_POINTS = {"location_address": "pickup_point", "destination_address": "destination_point"}
 REQUEST_PATH = "/api/v1/requests"
+TEXT_PROMPT = (
+    "Опишите заявку одним сообщением. Укажите город, нужную услугу, категорию автомобиля, "
+    "заблокированы ли колёса и есть ли ограничения подъезда. "
+    "Адреса и точки на карте нужно будет указать отдельно"
+)
 EDITABLE = {"new", "parsed", "needs_clarification", "processing_error"}
 SENT = {
     "searching": "Ищем исполнителя...",
@@ -86,6 +103,10 @@ def keyboard(token: str, items: list[tuple[str, str]]) -> InlineKeyboardMarkup:
     ])
 
 
+def missing_fields(draft: dict) -> list[str]:
+    return [field for field in FIELDS if field != "raw_text" and field not in draft]
+
+
 async def prompt(
     message: Message, state: FSMContext, field: str, *, remove_location_keyboard: bool = False,
 ) -> None:
@@ -112,8 +133,10 @@ async def review(
     heading = "Проверьте заявку перед отправкой:"
     lines = [] if remove_location_keyboard else [heading]
     for field, (label, _) in FIELDS.items():
-        value = draft[field]
-        if field in POINTS:
+        value = draft.get(field)
+        if value is None:
+            value = "Без комментария" if field == "raw_text" else "⚠️ Не указано"
+        elif field in POINTS:
             value = f"{value[0]:.5f}, {value[1]:.5f}"
         elif field in FLAGS:
             value = "Да" if value else "Нет"
@@ -123,12 +146,19 @@ async def review(
             value = value[:400] + "…"
         lines.append(f"{label}: {value}")
     token = uuid4().hex[:12]
-    await state.update_data(screen="review", token=token, field=None)
+    await state.update_data(screen="review", token=token, field=None, fill_missing=False)
     if notice:
         await message.answer(notice)
     if remove_location_keyboard:
         await message.answer(heading, reply_markup=ReplyKeyboardRemove())
-    actions = [("submit", "Отправить заявку"), ("edit", "Изменить")]
+    if data.get("text_parse_failed"):
+        actions = [("retry_text", "Повторить разбор"), ("manual", "Заполнить вручную")]
+    else:
+        actions = (
+            [("fill", "Заполнить пропуски")] if missing_fields(draft)
+            else [("submit", "Отправить заявку")]
+        )
+        actions.append(("edit", "Изменить"))
     if data.get("request_id"):
         if not data.get("cancel_unavailable"):
             actions.append(("cancel", "Отменить заявку и начать заново"))
@@ -140,7 +170,7 @@ async def review(
 async def save_answer(message: Message, state: FSMContext, field: str, value) -> None:
     data = await state.get_data()
     draft = data["draft"]
-    if field in draft and draft[field] != value:
+    if draft.get(field) != value:
         if field == "city":
             for key in (*ADDRESS_POINTS, *POINTS):
                 draft.pop(key, None)
@@ -149,7 +179,10 @@ async def save_answer(message: Message, state: FSMContext, field: str, value) ->
     draft[field] = value
     await state.update_data(draft=draft)
     remove_location_keyboard = field == "pickup_point"
-    next_field = next((name for name in FIELDS if name not in draft), None)
+    if data.get("mode") == "text":
+        next_field = next(iter(missing_fields(draft)), None) if data.get("fill_missing") else None
+    else:
+        next_field = next((name for name in FIELDS if name not in draft), None)
     if next_field is not None:
         await prompt(message, state, next_field, remove_location_keyboard=remove_location_keyboard)
     else:
@@ -170,8 +203,56 @@ def request_payload(draft: dict) -> dict:
         "destination_lon": destination_lon,
         "vehicle_category": draft["vehicle_category"],
         "execution_conditions": {field: draft[field] for field in sorted(FLAGS)},
-        "raw_text": draft["raw_text"],
+        "raw_text": draft.get("raw_text"),
     }
+
+
+async def register_request(
+    message: Message, api: httpx.AsyncClient, external_id: str, payload: dict,
+) -> httpx.Response:
+    return await api.post(REQUEST_PATH, json={
+        **payload,
+        "source_channel": "chat",
+        "external_id": f"client-bot:{external_id}",
+        "telegram_chat_id": message.chat.id,
+    })
+
+
+async def parse_text(message: Message, state: FSMContext, api: httpx.AsyncClient) -> None:
+    data = await state.get_data()
+    draft = data["draft"]
+    request_id = data.get("request_id")
+    await message.answer("Разбираем текст заявки")
+    try:
+        if request_id is None:
+            payload = {"raw_text": draft["raw_text"]}
+            response = await register_request(message, api, data["external_id"], payload)
+            request_id = response.raise_for_status().json()["id"]
+            await state.update_data(request_id=request_id, stored_payload=payload)
+        response = await api.post(f"{REQUEST_PATH}/{request_id}/parse")
+        record = response.raise_for_status().json()
+    except (httpx.HTTPError, ValueError):
+        await state.update_data(text_parse_failed=True)
+        await review(message, state, "Не удалось разобрать текст. Попробуйте ещё раз или заполните заявку вручную")
+        return
+
+    service_type = record.get("service_type")
+    if service_type in CHOICES["service_type"]:
+        draft["service_type"] = service_type
+    category = record.get("vehicle_category")
+    if isinstance(category, str):
+        category = " ".join(category.casefold().replace("ё", "е").split())
+        category = VEHICLE_CATEGORY_ALIASES.get(category, category)
+        if category in CHOICES["vehicle_category"]:
+            draft["vehicle_category"] = category
+    if record.get("city"):
+        draft["city"] = record["city"]
+    conditions = record.get("execution_conditions") or {}
+    for field in FLAGS:
+        if isinstance(conditions.get(field), bool):
+            draft[field] = conditions[field]
+    await state.update_data(draft=draft, text_parse_failed=False)
+    await review(message, state, "Проверьте распознанные данные и заполните отмеченные поля")
 
 
 def validation_message(record: dict) -> str:
@@ -199,16 +280,14 @@ def validation_message(record: dict) -> str:
 
 async def submit(message: Message, state: FSMContext, api: httpx.AsyncClient) -> None:
     data = await state.get_data()
+    if missing_fields(data["draft"]) or data.get("text_parse_failed"):
+        await review(message, state, "Заполните отмеченные поля перед отправкой")
+        return
     payload = request_payload(data["draft"])
     request_id = data.get("request_id")
     try:
         if request_id is None:
-            response = await api.post(REQUEST_PATH, json={
-                **payload,
-                "source_channel": "chat",
-                "external_id": f"client-bot:{data['external_id']}",
-                "telegram_chat_id": message.chat.id,
-            })
+            response = await register_request(message, api, data["external_id"], payload)
             if response.status_code == 409 and response.json().get("detail") == "external_id_conflict":
                 await review(message, state, "Эта заявка уже сохранена. Повторная отправка не создаст копию")
                 return
@@ -268,9 +347,13 @@ async def submit(message: Message, state: FSMContext, api: httpx.AsyncClient) ->
 
 
 async def new_draft(message: Message, state: FSMContext) -> None:
+    token = uuid4().hex[:12]
     await state.set_state(Application.active)
-    await state.set_data({"draft": {}, "external_id": uuid4().hex})
-    await prompt(message, state, next(iter(FIELDS)))
+    await state.set_data({"draft": {}, "external_id": uuid4().hex, "screen": "mode", "token": token})
+    await message.answer(
+        "Бот ЛАТ Ассистанс. Как хотите заполнить заявку?",
+        reply_markup=keyboard(token, [("guided", "Заполнить по шагам"), ("text", "Описать текстом")]),
+    )
 
 
 async def cancel_and_restart(
@@ -296,7 +379,7 @@ async def cancel_and_restart(
 @router.message(CommandStart(), F.chat.type == "private")
 async def start(message: Message, state: FSMContext) -> None:
     data = await state.get_data()
-    if not data.get("draft"):
+    if not data.get("draft") and not data.get("request_id"):
         await new_draft(message, state)
     elif not data.get("submission_started") and not data.get("request_id"):
         token = uuid4().hex[:12]
@@ -321,7 +404,13 @@ async def choose(callback: CallbackQuery, state: FSMContext, api: httpx.AsyncCli
         return
     await callback.answer()
     screen = data["screen"]
-    if (
+    if screen == "mode" and action == "guided":
+        await state.update_data(mode="guided")
+        await prompt(message, state, next(iter(FIELDS)))
+    elif screen == "mode" and action == "text":
+        await state.update_data(mode="text", screen="text_input", token=None)
+        await message.answer(TEXT_PROMPT)
+    elif (
         screen in {"review", "draft_menu"} and action == "reset"
         and not data.get("submission_started") and not data.get("request_id")
     ):
@@ -338,6 +427,18 @@ async def choose(callback: CallbackQuery, state: FSMContext, api: httpx.AsyncCli
     elif screen == "review" and action == "submit":
         await state.update_data(token=None, submission_started=True)
         await submit(message, state, api)
+    elif screen == "review" and action == "retry_text" and data.get("text_parse_failed"):
+        await parse_text(message, state, api)
+    elif screen == "review" and action == "manual" and data.get("text_parse_failed"):
+        draft = data["draft"]
+        draft["raw_text"] = None
+        await state.update_data(draft=draft, text_parse_failed=False, fill_missing=True)
+        await prompt(message, state, missing_fields(draft)[0])
+    elif screen == "review" and action == "fill":
+        fields = missing_fields(data["draft"])
+        if fields:
+            await state.update_data(fill_missing=True)
+            await prompt(message, state, fields[0])
     elif screen == "review" and action == "edit":
         token = uuid4().hex[:12]
         await state.update_data(screen="edit", token=token)
@@ -365,8 +466,16 @@ async def old_button(callback: CallbackQuery) -> None:
 
 
 @router.message(Application.active, F.chat.type == "private")
-async def answer(message: Message, state: FSMContext) -> None:
+async def answer(message: Message, state: FSMContext, api: httpx.AsyncClient) -> None:
     data = await state.get_data()
+    if data["screen"] == "text_input":
+        text = (message.text or "").strip()
+        if not text:
+            await message.answer(TEXT_PROMPT)
+            return
+        await state.update_data(draft={"raw_text": text}, submission_started=True)
+        await parse_text(message, state, api)
+        return
     if data["screen"] != "question":
         await message.answer("Используйте кнопки в последнем сообщении от бота")
         return
