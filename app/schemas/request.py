@@ -118,11 +118,14 @@ class ServiceRequestCreate(_ServiceRequestInput):
     """Приём текстовой, структурированной или комбинированной заявки."""
 
     source_channel: SourceChannelEnum
+    telegram_chat_id: Annotated[int, Field(strict=True, gt=0, le=2**63 - 1)] | None = None
     priority: PriorityEnum = PriorityEnum.MEDIUM
     external_id: Annotated[TrimmedString, Field(max_length=255)] | None = None
 
     @model_validator(mode="after")
     def validate_registration(self) -> Self:
+        if self.telegram_chat_id is not None and self.source_channel != SourceChannelEnum.CHAT:
+            raise ValueError("telegram_chat_id разрешён только для заявок из чата")
         if not any(
             value and value.strip()
             for value in (self.raw_text, self.service_type, self.issue_type, self.issue_description)

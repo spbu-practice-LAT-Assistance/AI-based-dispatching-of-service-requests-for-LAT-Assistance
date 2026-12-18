@@ -3,7 +3,7 @@ import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Any
 
-from sqlalchemy import DateTime, Enum, Float, ForeignKey, Integer, String, Text, func, text
+from sqlalchemy import BigInteger, DateTime, Enum, Float, ForeignKey, Integer, String, Text, func, text
 from sqlalchemy.dialects.postgresql import ENUM, JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -96,6 +96,7 @@ class ServiceRequest(Base):
     customer: Mapped["Customer | None"] = relationship(back_populates="requests")
     client_name: Mapped[str | None] = mapped_column(String(255))
     client_phone: Mapped[str | None] = mapped_column(String(20))
+    telegram_chat_id: Mapped[int | None] = mapped_column(BigInteger)
 
     # --- Транспортное средство ---
     vehicle_category: Mapped[str | None] = mapped_column(String())
