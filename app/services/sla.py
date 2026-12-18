@@ -204,7 +204,6 @@ async def complete_execution(
         select(SlaCase)
         .where(
             SlaCase.request_id == request_id,
-            SlaCase.state.in_([SlaCaseState.OPEN, SlaCaseState.VIOLATED]),
             SlaCase.stage == SlaStage.EXECUTION,
         )
         .order_by(SlaCase.created_at.desc())
@@ -212,7 +211,12 @@ async def complete_execution(
         .with_for_update()
     )
     case = result.first()
-    if case is None:
+    # Оператор уже обработал просрочку. Сохраняем время закрытия эскалации.
+    # Роутер отдельно проверяет, что назначение ещё активно.
+    if (case is not None and case.state == SlaCaseState.CLOSED
+            and case.violation_reason == SlaViolationReason.EXECUTION_OVERDUE):
+        return case
+    if case is None or case.state not in (SlaCaseState.OPEN, SlaCaseState.VIOLATED):
         raise LookupError(f"Нет открытого контроля исполнения для заявки {request_id}")
     case.state = SlaCaseState.RESOLVED
     case.closed_at = completed_at

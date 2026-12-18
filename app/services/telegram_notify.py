@@ -128,8 +128,8 @@ def offer_keyboard(offer: OfferNotification) -> dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "✅ Принять", "callback_data": callback_data(ACCEPT_PREFIX, offer)},
-                {"text": "❌ Отклонить", "callback_data": callback_data(REJECT_PREFIX, offer)},
+                {"text": "Принять", "callback_data": callback_data(ACCEPT_PREFIX, offer)},
+                {"text": "Отклонить", "callback_data": callback_data(REJECT_PREFIX, offer)},
             ]
         ]
     }
@@ -147,20 +147,20 @@ def format_offer_message(offer: OfferNotification) -> str:
         else "уточняется"
     )
     price_line = (
-        f"💰 Ориентировочная стоимость: {offer.estimated_price:.0f} ₽\n"
+        f"Ориентировочная стоимость: {offer.estimated_price:.0f} ₽\n"
         if offer.estimated_price is not None
         else ""
     )
     return (
-        f"🚛 Новый заказ №{str(offer.request_id)[:8]}\n"
+        f"Новый заказ №{str(offer.request_id)[:8]}\n"
         f"Исполнитель: {offer.company_name}\n"
         f"Город: {offer.city}\n"
         f"Откуда: {offer.location_address}\n"
         f"Куда: {offer.destination_address}\n"
         f"Категория авто: {offer.vehicle_category}\n"
-        f"⏱ До заказчика: {eta_minutes}\n"
+        f"До заказчика: {eta_minutes}\n"
         f"{price_line}"
-        f"⏳ Оффер действует до {offer.expires_at:%H:%M:%S} UTC"
+        f"Оффер действует до {offer.expires_at:%H:%M:%S} UTC"
     )
 
 

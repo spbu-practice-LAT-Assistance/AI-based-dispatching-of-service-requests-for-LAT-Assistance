@@ -20,9 +20,9 @@ from .api import ApiError, ContractorAPI
 router = Router()
 router.message.filter(F.chat.type == "private")
 
-ACTIVE = "📋 Мои заказы"
-ON = "🟢 Выйти на линию"
-OFF = "⚪ Завершить смену"
+ACTIVE = "Мои заказы"
+ON = "Выйти на линию"
+OFF = "Завершить смену"
 MENU = ReplyKeyboardMarkup(keyboard=[
     [KeyboardButton(text=ACTIVE)],
     [KeyboardButton(text=ON), KeyboardButton(text=OFF)],
@@ -102,7 +102,7 @@ async def show_orders(message: Message, state: dict) -> None:
     for offer in offers:
         attempt = offer["attempt_id"]
         await message.answer(card(offer), reply_markup=buttons(
-            ("✅ Принять", f"acc:{attempt}"), ("❌ Отклонить", f"rej:{attempt}"),
+            ("Принять", f"acc:{attempt}"), ("Отклонить", f"rej:{attempt}"),
         ))
     for job in jobs:
         await message.answer(card(job), reply_markup=finish_button(job["assignment_id"]))
