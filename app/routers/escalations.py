@@ -5,13 +5,21 @@
 409, как и повторное завершение услуги (/complete).
 """
 
+import asyncio
 import uuid
-from typing import Any
+from secrets import compare_digest
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, StringConstraints
+from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 
+import database
+from config import settings
 from database import get_db
+from models.request import ServiceRequest
 from models.sla_case import SlaCase, SlaCaseState
 from routers.assignments import get_assignment_service
 from schemas.assignment import AssignmentResponse, OperatorAnswer
@@ -19,6 +27,7 @@ from services.assignment_clarification import InvalidAnswer, RevisionConflict, S
 from services.assignment_service import AssignmentService
 from services.request_dispatch import DispatchCode, DispatchError
 from services import sla as sla_service
+from services.telegram_notify import send_message
 
 router = APIRouter(tags=["Очередь эскалаций (оператор)"])
 
@@ -27,6 +36,66 @@ ACTIVE_STATES = (
     SlaCaseState.VIOLATED,
     SlaCaseState.ESCALATED,
 )
+chat_auth = HTTPBearer(auto_error=False)
+
+
+class CaseMessage(BaseModel):
+    sender: Literal["operator", "customer"]
+    chat_id: int
+    text: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=3000)]
+
+
+@router.post("/api/v1/escalations/{case_id}/message", summary="Передать сообщение по эскалации")
+async def relay_case_message(
+    case_id: uuid.UUID,
+    payload: CaseMessage,
+    auth: HTTPAuthorizationCredentials | None = Depends(chat_auth),
+) -> dict[str, bool]:
+    operator = payload.sender == "operator"
+    client_token = settings.TELEGRAM_CLIENT_BOT_TOKEN
+    operator_token = settings.TELEGRAM_OPERATOR_BOT_TOKEN
+    caller_token = operator_token if operator else client_token
+    if not auth or not caller_token or not compare_digest(
+        auth.credentials.encode(), caller_token.get_secret_value().encode(),
+    ):
+        raise HTTPException(403, detail="invalid_bot_credentials")
+    operator_chats = settings.TELEGRAM_OPERATOR_CHAT_IDS
+    if operator and payload.chat_id not in operator_chats:
+        raise HTTPException(403, detail="operator_chat_not_allowed")
+
+    async with database.async_session() as db:
+        row = (await db.execute(
+            select(SlaCase.state, SlaCase.request_id, ServiceRequest.telegram_chat_id)
+            .join(ServiceRequest, ServiceRequest.id == SlaCase.request_id)
+            .where(SlaCase.id == case_id)
+        )).one_or_none()
+    if row is None or (not operator and row.telegram_chat_id != payload.chat_id):
+        raise HTTPException(404, detail="case_not_found")
+    if row.state not in {SlaCaseState.ESCALATED, SlaCaseState.VIOLATED}:
+        raise HTTPException(409, detail="case_not_active")
+
+    if operator:
+        recipient_token = client_token
+        chat_ids = [row.telegram_chat_id] if row.telegram_chat_id else []
+        text = f"Уточнение оператора №{case_id}\nЗаявка №{row.request_id}\n\n{payload.text}"
+        markup = {"force_reply": True, "input_field_placeholder": "Ответьте оператору"}
+    else:
+        recipient_token = operator_token
+        chat_ids = operator_chats
+        text = f"Ответ клиента по случаю №{case_id}\nЗаявка №{row.request_id}\n\n{payload.text}"
+        markup = None
+    if not recipient_token or not chat_ids:
+        raise HTTPException(409, detail="recipient_not_configured")
+    delivered = await asyncio.gather(*(
+        send_message(
+            recipient_token.get_secret_value(), chat_id, text, reply_markup=markup,
+            timeout_seconds=settings.TELEGRAM_NOTIFICATION_TIMEOUT_SECONDS,
+        )
+        for chat_id in chat_ids
+    ))
+    if not any(delivered):
+        raise HTTPException(502, detail="telegram_delivery_failed")
+    return {"delivered": True}
 
 
 def _case_dict(case: SlaCase) -> dict[str, Any]:
