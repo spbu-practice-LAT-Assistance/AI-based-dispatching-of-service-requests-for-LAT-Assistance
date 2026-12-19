@@ -1,7 +1,7 @@
 import asyncio
 import logging
 import os
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import httpx
 from aiogram import Bot, Dispatcher, F, Router
@@ -68,6 +68,7 @@ POINTS = {"pickup_point", "destination_point"}
 FLAGS = {"wheels_locked", "access_restricted"}
 ADDRESS_POINTS = {"location_address": "pickup_point", "destination_address": "destination_point"}
 REQUEST_PATH = "/api/v1/requests"
+OPERATOR_MESSAGE_PREFIX = "Уточнение оператора №"
 TEXT_PROMPT = (
     "Опишите заявку одним сообщением. Укажите город, нужную услугу, категорию автомобиля, "
     "заблокированы ли колёса и есть ли ограничения подъезда. "
@@ -120,9 +121,16 @@ async def prompt(
             resize_keyboard=True,
             one_time_keyboard=True,
         )
+    elif field in POINTS:
+        markup = keyboard(token, [("skip_point", "Пропустить")])
     elif remove_location_keyboard and markup is None:
         markup = ReplyKeyboardRemove()
     await message.answer(FIELDS[field][1], reply_markup=markup)
+    if field == "pickup_point":
+        await message.answer(
+            "Если отправить точку не получается, её можно пропустить",
+            reply_markup=keyboard(token, [("skip_point", "Пропустить")]),
+        )
 
 
 async def review(
@@ -135,7 +143,10 @@ async def review(
     for field, (label, _) in FIELDS.items():
         value = draft.get(field)
         if value is None:
-            value = "Без комментария" if field == "raw_text" else "⚠️ Не указано"
+            if field in POINTS and field in draft:
+                value = "Пропущено — уточнит оператор"
+            else:
+                value = "Без комментария" if field == "raw_text" else "⚠️ Не указано"
         elif field in POINTS:
             value = f"{value[0]:.5f}, {value[1]:.5f}"
         elif field in FLAGS:
@@ -190,8 +201,8 @@ async def save_answer(message: Message, state: FSMContext, field: str, value) ->
 
 
 def request_payload(draft: dict) -> dict:
-    pickup_lat, pickup_lon = draft["pickup_point"]
-    destination_lat, destination_lon = draft["destination_point"]
+    pickup_lat, pickup_lon = draft["pickup_point"] or (None, None)
+    destination_lat, destination_lon = draft["destination_point"] or (None, None)
     return {
         "service_type": draft["service_type"],
         "city": draft["city"],
@@ -455,7 +466,9 @@ async def choose(callback: CallbackQuery, state: FSMContext, api: httpx.AsyncCli
         await prompt(message, state, action)
     elif screen == "question":
         field = data["field"]
-        if action in CHOICES.get(field, {}):
+        if field in POINTS and action == "skip_point":
+            await save_answer(message, state, field, None)
+        elif action in CHOICES.get(field, {}):
             value = action == "yes" if field in FLAGS else None if action == "skip" else action
             await save_answer(message, state, field, value)
 
@@ -463,6 +476,38 @@ async def choose(callback: CallbackQuery, state: FSMContext, api: httpx.AsyncCli
 @router.callback_query(F.data.startswith("client:"))
 async def old_button(callback: CallbackQuery) -> None:
     await callback.answer("Начните новую заявку командой /start")
+
+
+@router.message(F.chat.type == "private", F.reply_to_message.text.startswith(OPERATOR_MESSAGE_PREFIX))
+async def reply_to_operator(message: Message, bot: Bot, api: httpx.AsyncClient) -> None:
+    original = message.reply_to_message
+    if not original.from_user or original.from_user.id != bot.id:
+        return
+    try:
+        case_id = UUID(original.text.splitlines()[0].removeprefix(OPERATOR_MESSAGE_PREFIX))
+    except ValueError:
+        return
+    if message.location is not None:
+        text = f"Геопозиция: {message.location.latitude}, {message.location.longitude}"
+    else:
+        text = (message.text or "").strip()
+    if not text or len(text) > 3000:
+        await message.answer("Ответьте текстом до 3000 символов или отправьте геопозицию")
+        return
+    notice = "Не удалось передать ответ. Попробуйте ещё раз"
+    try:
+        response = await api.post(
+            f"/api/v1/escalations/{case_id}/message",
+            json={"sender": "customer", "chat_id": message.chat.id, "text": text},
+            headers={"Authorization": f"Bearer {bot.token}"},
+        )
+        if response.is_success:
+            notice = "Ответ передан оператору"
+        elif response.status_code in {404, 409}:
+            notice = "Ответ по этому уточнению сейчас недоступен"
+    except httpx.RequestError:
+        pass
+    await message.answer(notice)
 
 
 @router.message(Application.active, F.chat.type == "private")

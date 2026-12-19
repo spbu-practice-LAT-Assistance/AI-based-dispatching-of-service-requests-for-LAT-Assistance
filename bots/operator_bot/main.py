@@ -107,6 +107,7 @@ def format_case(case: dict) -> str:
         lines.append("Не хватает полей: " + ", ".join(str(field) for field in missing))
     if details.get("comment"):
         lines.append(f"Комментарий: {details['comment']}")
+    lines.append(f"Запросить уточнение у клиента: /ask {case['id']} Ваш вопрос")
     if details.get("source_reason") == "operator_clarification" and missing:
         lines.append("Замените null значениями и отправьте команду целиком:")
         lines.append(f"/answer {case['id']} {json.dumps(dict.fromkeys(missing), ensure_ascii=False)}")
@@ -156,8 +157,39 @@ async def cmd_start(message: Message) -> None:
         "Эскалации приходят сюда автоматически.\n\n"
         "Команды:\n"
         "/queue — очередь активных эскалаций\n"
-        "/status <id заявки> — статус заявки"
+        "/status <id заявки> — статус заявки\n"
+        "/ask <id случая> <вопрос> — написать клиенту по эскалации"
     )
+
+
+@router.message(Command("ask"))
+async def cmd_ask(message: Message) -> None:
+    if message.chat.id not in OPERATOR_CHATS:
+        await message.answer("Этот чат не настроен для ответов оператора")
+        return
+    try:
+        _, identifier, question = (message.text or "").split(maxsplit=2)
+        case_id = uuid.UUID(identifier)
+        if not question.strip() or len(question) > 3000:
+            raise ValueError
+    except ValueError:
+        await message.answer("Используйте /ask <id случая> <вопрос до 3000 символов>")
+        return
+    notice = "Не удалось доставить вопрос клиенту. Попробуйте ещё раз"
+    try:
+        async with httpx.AsyncClient(timeout=20) as client:
+            response = await client.post(
+                f"{API_BASE}/api/v1/escalations/{case_id}/message",
+                json={"sender": "operator", "chat_id": message.chat.id, "text": question},
+                headers={"Authorization": f"Bearer {TOKEN}"},
+            )
+        if response.is_success:
+            notice = "Вопрос доставлен клиенту"
+        elif response.status_code in {404, 409}:
+            notice = "Проверьте, активна ли эскалация и привязан ли клиентский чат"
+    except httpx.RequestError:
+        pass
+    await message.answer(notice)
 
 
 @router.message(Command("answer"))
