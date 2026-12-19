@@ -199,7 +199,7 @@ def _validate_database_values(*values: Any) -> None:
 
 def request_readiness_values(request: ServiceRequest) -> dict[str, Any]:
     """Gather selected fields and revision without loading related ORM objects."""
-    return {name: getattr(request, name) for name in (*_WRITABLE_FIELDS, *_COORDINATES, "revision")}
+    return {name: getattr(request, name) for name in (*_WRITABLE_FIELDS, *_COORDINATES, "revision", "raw_text")}
 
 
 class RequestProcessingService:

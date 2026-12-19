@@ -62,6 +62,15 @@ def prepare_input_changes(
     changes: dict[str, Any] = {}
     supplied: dict[str, Any] = {}
     sources = (request.field_sources or {}).copy()
+    # A point belongs to its address. Never combine a new address with an old component.
+    proposed = proposed.copy()
+    for prefix in ("location", "destination"):
+        address = f"{prefix}_address"
+        if address in proposed and proposed[address] != getattr(request, address):
+            for axis in ("lat", "lon"):
+                path = f"{prefix}_{axis}"
+                if getattr(request, path) is not None:
+                    proposed.setdefault(path, None)
     for field, value in proposed.items():
         current = getattr(request, field)
         source = sources.get(field, {})

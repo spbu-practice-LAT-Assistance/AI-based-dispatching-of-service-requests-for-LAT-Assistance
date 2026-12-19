@@ -8,14 +8,9 @@ from collections.abc import Mapping
 from schemas.nlp import NLPResult
 from schemas.request import ParsedRequestData
 from services.nlp import validate_nlp_result
+from services.nlp_facts import CITIES as CITIES, apply_text_facts, has_alternative
 
 # --- Справочники для извлечения ---
-
-CITIES = [
-    "Москва", "Санкт-Петербург", "Казань", "Новосибирск",
-    "Екатеринбург", "Нижний Новгород", "Самара", "Ростов-на-Дону",
-    "Челябинск", "Уфа", "Воронеж", "Краснодар", "Тюмень",
-]
 
 VEHICLE_BRANDS = {
     "toyota": "Toyota", "тойота": "Toyota",
@@ -65,24 +60,10 @@ ISSUE_RULES = {
     "lockout": r"ключи\s+остались\s+(?:в\s+салоне|внутри)|дверь\s+захлопнулась",
     "fuel": r"(?:кончился|закончился)\s+бензин|(?:кончилось|закончилось)\s+топливо",
 }
-WHEEL_RULES = {
-    True: r"кол[её]са\s+заблокированы|заблокированы\s+кол[её]са",
-    False: (
-        r"кол[её]са\s+(?:не\s+заблокированы|свободны|свободно\s+(?:вращаются|крутятся)"
-        r"|(?:вращаются|крутятся)\s+свободно)"
-        r"|блокировки\s+кол[её]с\s+нет|нет\s+блокировки\s+кол[её]с"
-    ),
-}
-ACCESS_RULES = {
-    True: r"доступ\s+ограничен|подъезд\s+перекрыт",
-    False: r"доступ\s+(?:не\s+ограничен|свободен)|подъезд\s+свободен",
-}
-EQUIPMENT_RULES = {
-    True: REQUEST + r"подкатные\s+тележки|эвакуатор\s+с\s+подкатными\s+тележками",
-    False: (
-        r"специальных\s+требований\s+(?:к\s+технике\s+)?нет"
-        r"|специальная\s+техника\s+не\s+требуется"
-    ),
+CATEGORY_RULES = {
+    "passenger_car": r"легковой\s+автомобиль|легковая\s+машина|легковое\s+авто",
+    "light_commercial": r"л[её]гкий\s+коммерческий\s+(?:автомобиль|транспорт)",
+    "truck": r"грузовой\s+автомобиль|грузовая\s+машина|грузовик",
 }
 NEGATED_PREFIX = re.compile(rf"\b(?:не|без)\s+(?:{REQUEST})?$", re.IGNORECASE)
 NEGATED_SUFFIX = re.compile(r"^\s+(?:не\s+был[оаи]?|нет)\b", re.IGNORECASE)
@@ -92,9 +73,6 @@ def alternatives(words: tuple[str, ...]) -> str:
     return "|".join(re.escape(word) for word in words)
 
 
-CITY_RULES = {city: re.escape(city) for city in CITIES}
-CITY_RULES["Москва"] = r"Москва|Москве|Москву"
-CITY_RULES["Санкт-Петербург"] = r"Санкт-Петербург(?:е|а)?|СПб"
 BRAND_RULES = {
     brand: alternatives(tuple(alias for alias, canonical in VEHICLE_BRANDS.items() if canonical == brand))
     for brand in dict.fromkeys(VEHICLE_BRANDS.values())
@@ -113,11 +91,24 @@ def find_fact[T](text: str, rules: Mapping[T, str]) -> tuple[T, re.Match[str]] |
     return next(iter(facts.items())) if len(facts) == 1 else None
 
 
+def reconcile_intake_fields(text: str, fields: dict, evidence: dict[str, str]) -> None:
+    """Apply the same grounded city, category and loading rules to both providers."""
+    apply_text_facts(text, fields, evidence)
+    if category := find_fact(text, CATEGORY_RULES):
+        code, match = category
+        if has_alternative(match):
+            fields.pop("vehicle_category", None)
+            evidence.pop("vehicle_category", None)
+        else:
+            fields["vehicle_category"] = code
+            evidence["vehicle_category"] = match.group()
+
+
 def extract_locally(prepared_text: str, input_revision: int) -> NLPResult:
     fields: dict[str, object] = {}
     evidence: dict[str, str] = {}
     for field, rules in (
-        ("service_type", SERVICE_RULES), ("issue_type", ISSUE_RULES), ("city", CITY_RULES),
+        ("service_type", SERVICE_RULES), ("issue_type", ISSUE_RULES),
     ):
         if fact := find_fact(prepared_text, rules):
             value, match = fact
@@ -137,18 +128,7 @@ def extract_locally(prepared_text: str, input_revision: int) -> NLPResult:
             fields["vehicle_model"] = model.group(1)
             evidence["vehicle_model"] = prepared_text[match.start():match.end() + model.end()]
 
-    conditions = {}
-    for field, rules in (("wheels_locked", WHEEL_RULES), ("access_restricted", ACCESS_RULES)):
-        if fact := find_fact(prepared_text, rules):
-            conditions[field], match = fact
-            evidence[f"execution_conditions.{field}"] = match.group()
-    if conditions:
-        fields["execution_conditions"] = conditions
-
-    if fact := find_fact(prepared_text, EQUIPMENT_RULES):
-        required, match = fact
-        fields["equipment_requirements"] = ["wheel_dollies"] if required else []
-        evidence["equipment_requirements"] = match.group()
+    reconcile_intake_fields(prepared_text, fields, evidence)
 
     return validate_nlp_result(
         {
