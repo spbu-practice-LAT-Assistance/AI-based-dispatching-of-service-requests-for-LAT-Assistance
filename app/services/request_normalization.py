@@ -9,7 +9,8 @@ from pydantic import TypeAdapter, ValidationError
 
 from schemas.nlp import NLPResult, ServiceType
 from schemas.request import ExecutionConditions, PostgresInteger
-from services.mock_nlp import CITIES, ISSUE_RULES, VEHICLE_BRANDS, VEHICLE_MODELS
+from services.mock_nlp import ISSUE_RULES, VEHICLE_BRANDS, VEHICLE_MODELS
+from services.nlp_facts import CITY_ALIASES, city_key
 
 
 def _lookup_key(value: str) -> str:
@@ -50,12 +51,7 @@ _MODEL_NAMES = {
 _TEXT_LOOKUPS = {
     "service_type": _code_lookup({code: _SERVICE_NAMES.get(code, ()) for code in get_args(ServiceType)}),
     "issue_type": _code_lookup({code: _ISSUE_NAMES.get(code, ()) for code in ISSUE_RULES}),
-    "city": {
-        **{_lookup_key(city): city for city in CITIES},
-        "спб": "Санкт-Петербург",
-        "санкт петербург": "Санкт-Петербург",
-        "санкт - петербург": "Санкт-Петербург",
-    },
+    "city": CITY_ALIASES,
     "vehicle_brand": {
         **{_lookup_key(brand): brand for brand in VEHICLE_BRANDS.values()},
         # The Mock also uses a manufacturer and a model family as extraction cues.
@@ -93,7 +89,7 @@ def normalize_request_fields(fields: Mapping[str, Any]) -> NormalizationResult:
             unsupported.append(name)
             return
         trimmed = value.strip()
-        canonical = aliases.get(_lookup_key(trimmed))
+        canonical = aliases.get(city_key(trimmed) if name == "city" else _lookup_key(trimmed))
         if trimmed and canonical is None:
             unmapped.append(name)
             if name in {"service_type", "issue_type"}:

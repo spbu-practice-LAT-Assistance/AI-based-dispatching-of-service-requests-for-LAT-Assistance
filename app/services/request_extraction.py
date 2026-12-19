@@ -2,6 +2,7 @@
 
 from nlp_config import NLPSettings
 from schemas.nlp import NLPResult, PRIVATE_NLP_FIELDS
+from services.mock_nlp import reconcile_intake_fields
 from services.nlp import NLPDiagnostic, NLPInvalidResult, validate_nlp_result
 from services.nlp_factory import create_nlp_adapter
 from services.nlp_text import REDACTION_MARKER, contains_sensitive_nlp_text, minimize_nlp_text, unmasked_segments
@@ -30,4 +31,8 @@ async def extract_request_nlp(raw_text: str | None, *, revision: int, settings: 
             or contains_sensitive_nlp_text(result.evidence)
         ):
             raise NLPInvalidResult(NLPDiagnostic.SENSITIVE_DATA)
+        # Only reconcile a valid provider response. Never rescue failed evidence or invalid JSON.
+        data = result.model_dump(exclude_unset=True)
+        reconcile_intake_fields(prepared, data["fields"], data["evidence"])
+        result = validate_nlp_result(data, prepared)
     return result

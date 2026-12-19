@@ -212,7 +212,7 @@ class ExternalRunTest(IsolatedAsyncioTestCase):
         self.assertEqual(transport.requests, ["oauth", "chat", "chat", "chat"])
         self.assertTrue(transport.closed)
         self.assertEqual(result["metadata"]["provider_model"], MODEL)
-        self.assertEqual(PROMPT_VERSION, "gigachat_nlp_v2")
+        self.assertEqual(PROMPT_VERSION, "gigachat_nlp_v3")
         self.assertEqual(result["metadata"]["prompt"], {
             "version": PROMPT_VERSION, "sha256": hashlib.sha256(SYSTEM_PROMPT.encode()).hexdigest(),
         })
@@ -362,7 +362,7 @@ class ExternalRunTest(IsolatedAsyncioTestCase):
         self.assertEqual(result["execution"]["valid_responses"], 23)
         self.assertEqual(result["metadata"]["completeness"], "complete")
 
-    async def test_current_mock_matches_saved_objective_baseline_in_both_splits(self):
+    async def test_current_mock_preserves_correct_facts_and_matches_updated_snapshots(self):
         from evaluation.dataset import ROOT
 
         def stable(value):
@@ -379,5 +379,28 @@ class ExternalRunTest(IsolatedAsyncioTestCase):
             baseline = ROOT / f"docs/module1/evaluation-results/mock-{split}"
             old = json.loads((baseline / "report.json").read_text())
             del old["metadata"]
-            self.assertEqual(stable(actual), stable(old))
-            self.assertEqual(review, json.loads((baseline / "manual-review.json").read_text()))
+            # Keep the published experiments immutable. Compare every previously correct
+            # decision and pin the new complete reports without committing runtime artifacts.
+            for previous, current in zip(old["cases"], actual["cases"], strict=True):
+                self.assertEqual(previous["case_id"], current["case_id"])
+                for path, score in previous.get("extraction", {}).items():
+                    if score["outcome"] in {"correct_fact", "correct_absence"}:
+                        self.assertEqual(current["extraction"][path], score, (current["case_id"], path))
+
+            counts, report_hash, review_hash = {
+                "development": (
+                    (35, 0, 22, 173),
+                    "fb3ed2ba02c8e4d662367cb65ff7340f3166cf0bfda7461f788655cb933c04bc",
+                    "e39cf8006972ae459cd9d0fc8e873fe8481e3ce457fac3562c1cb922d97a0ff7",
+                ),
+                "evaluation": (
+                    (88, 0, 76, 414),
+                    "fc664b667a726685ca8a87994b7011dd7d91691283275718e2cfad63206eebc7",
+                    "523e8304c2a06ff7bf957a33a6ff26c9114939ff5e1cde445daaf3ba16aa4776",
+                ),
+            }[split]
+            metrics = actual["by_split"][split]["text"]
+            self.assertEqual(tuple(metrics["extraction"][k] for k in ("tp", "fp", "fn", "tn")), counts)
+            self.assertEqual(metrics["pipeline"]["false_ready"], 0)
+            for data, expected in ((stable(actual), report_hash), (review, review_hash)):
+                self.assertEqual(hashlib.sha256(json.dumps(data, sort_keys=True).encode()).hexdigest(), expected)

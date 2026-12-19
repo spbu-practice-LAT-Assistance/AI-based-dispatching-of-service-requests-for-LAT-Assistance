@@ -10,6 +10,8 @@ from pydantic import TypeAdapter, ValidationError
 from schemas.nlp import CONDITION_PATHS, EVIDENCE_PATHS, ServiceType
 from schemas.request import Latitude, Longitude
 from schemas.request_readiness import ReadinessCode
+from services.nlp_facts import city_fact, loading_facts
+from services.nlp_text import minimize_nlp_text
 from services.request_merge import MergeResult
 from services.request_normalization import normalize_request_fields
 
@@ -290,19 +292,53 @@ def validate_request_readiness(merged: MergeResult, *, revision: int) -> Readine
             if require(path, problem):
                 known_conditions[path] = value
 
+        # Free request text can include unrelated comments. In a loading note
+        # every substantive clause must be accounted for before admission.
+        raw = merged.values.get("raw_text")
+        prepared = minimize_nlp_text(raw) if isinstance(raw, str) else ""
+        observations = [loading_facts(prepared)] if prepared else []
+        # Dispatch also revalidates previously parsed cards, without a new extraction.
+        if prepared and merged.field_sources.get("city", {}).get("source") == "nlp":
+            pickup = city_fact(prepared)
+            if pickup and pickup[0] != merged.values.get("city"):
+                missing.add("city")
+                reasons.add(ReadinessBlocker(ReadinessCode.BLOCKING_CONFLICT, ("city",)))
         details = _value(merged.values, _DETAILS)
-        other_obstacle = known_conditions.get(_ACCESS) is True
         if details is not None and not (isinstance(details, str) and not details.strip()):
             problem = _required_problem(
                 merged, _DETAILS, revision,
-                ReadinessCode.INVALID_VALUE if _DETAILS in unsupported else _text_problem(details),
+                ReadinessCode.INVALID_VALUE if _DETAILS in unsupported or not isinstance(details, str) else None,
             )
-            if problem is None:
-                other_obstacle = True
-            else:
+            if problem is not None:
                 reasons.add(ReadinessBlocker(problem, (_DETAILS,)))
+            else:
+                note = loading_facts(details)
+                observations.append(note)
+                if note.unexplained:
+                    missing.add(_DETAILS)
+                    reasons.add(ReadinessBlocker(ReadinessCode.INVALID_VALUE, (_DETAILS,)))
 
-        special = known_conditions.get(_WHEELS) is True or other_obstacle
+        other_obstacle = known_conditions.get(_ACCESS) is True
+        dollies = False
+        for note in observations:
+            for name in note.conflicts | note.flags.keys():
+                path = f"{_CONDITIONS}.{name}"
+                if path in known_conditions and (name in note.conflicts or known_conditions[path] != note.flags[name]):
+                    missing.add(path)
+                    reasons.add(ReadinessBlocker(ReadinessCode.BLOCKING_CONFLICT, (path,)))
+            if note.special:
+                other_obstacle = True
+            if note.dollies:
+                dollies = True
+            if note.obstacle or (note.unresolved and len(known_conditions) == 2):
+                missing.add(_DETAILS)
+                reasons.add(ReadinessBlocker(ReadinessCode.INVALID_VALUE, (_DETAILS,)))
+                if merged.values.get(_EQUIPMENT):
+                    other_obstacle = True
+
+        special = known_conditions.get(_WHEELS) is True or other_obstacle or dollies
+        if special and any(note.no_equipment for note in observations):
+            reasons.add(ReadinessBlocker(ReadinessCode.BLOCKING_CONFLICT, (_EQUIPMENT,)))
         problem = _equipment_problem(
             merged, revision, special=special, other_obstacle=other_obstacle, unsupported=_EQUIPMENT in unsupported,
         )
