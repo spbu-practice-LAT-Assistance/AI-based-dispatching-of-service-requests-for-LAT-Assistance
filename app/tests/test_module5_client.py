@@ -8,7 +8,7 @@ from _isolated_settings import isolated_settings
 T0 = datetime(2026, 11, 29, 12, 0, 0, tzinfo=timezone.utc)
 
 with isolated_settings():
-    from models.sla_case import SlaCaseState, SlaStage, SlaViolationReason
+    from models.sla_case import SlaStage, SlaViolationReason
     from schemas.selection_contracts import (
         AssignmentConfirmedEvent,
         EscalationEvent,

@@ -434,8 +434,9 @@ class CustomerPushTest(IsolatedAsyncioTestCase):
             patch.object(module5_client, "settings", settings_with_client_token()),
             patch.object(telegram_notify, "schedule_message") as schedule,
         ):
-            await module5_client.push_customer_escalated(AsyncMock(), case)
+            await module5_client.push_customer_escalated(customer_db(), case)
         schedule.assert_called_once()
+        self.assertEqual(schedule.call_args.args[1], 908522149)
         text = schedule.call_args.args[2]
         self.assertIn("передана оператору", text)
         self.assertIn("не найдены подходящие исполнители", text)
@@ -479,7 +480,8 @@ class CustomerPushTest(IsolatedAsyncioTestCase):
             patch.object(telegram_notify, "schedule_message") as schedule,
             patch.object(telegram_notify, "schedule_operator_messages"),
         ):
-            await module5_client.push_operator_case(AsyncMock(), case)
+            await module5_client.push_operator_case(customer_db(), case)
         # два пуша: оператору (schedule_operator_messages, замокан) и заказчику
         schedule.assert_called_once()
+        self.assertEqual(schedule.call_args.args[1], 908522149)
         self.assertIn("передана оператору", schedule.call_args.args[2])

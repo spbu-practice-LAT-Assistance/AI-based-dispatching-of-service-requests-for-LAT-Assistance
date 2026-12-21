@@ -1,0 +1,126 @@
+name: CI/CD
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: Python, workflows and Compose
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Lint Python
+        run: |
+          python -m pip install ruff==0.17.8
+          ruff check --output-format=github .
+      - name: Lint GitHub Actions
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -w /repo \
+            rhysd/actionlint@sha256:b1934ee5f1c509618f2508e6eb47ee0d3520686341fec936f3b79331f9315667
+      - name: Validate all Compose profiles
+        env:
+          LAT_ENV_FILE: .env.example
+        run: docker compose --env-file .env.example --profile '*' config --quiet
+
+  tests:
+    name: API and PostgreSQL
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: lat_processing_test
+          POSTGRES_PASSWORD: ci
+          POSTGRES_DB: lat_processing_test
+        ports:
+          - 5432
+        options: >-
+          --health-cmd "pg_isready -U lat_processing_test -d lat_processing_test"
+          --health-interval 2s --health-timeout 5s --health-retries 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: prefix-dev/setup-pixi@d1af373bdf6d2a003fc7eb787cdc422fc85ab0aa # v0.11.4
+        with:
+          pixi-version: v0.85.0
+          working-directory: app
+          locked: true
+      - name: Verify the test cluster and run all app tests
+        working-directory: app
+        env:
+          POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          LAT_PROCESSING_TEST_DATABASE_URL: postgresql+asyncpg://lat_processing_test:ci@127.0.0.1:${{ job.services.postgres.ports['5432'] }}/lat_processing_test
+        run: |
+          identity=$(docker exec "$POSTGRES_CONTAINER" psql -XAt -U lat_processing_test -c \
+            "SELECT current_database(), current_user, current_setting('server_version'), system_identifier::text FROM pg_control_system()")
+          pixi run --locked python -B ../.github/scripts/test_app.py "$identity"
+
+  images:
+    name: Build, bot tests and smoke test
+    needs: [quality, tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      COMPOSE_PROJECT_NAME: lat-ci
+      COMPOSE_FILE: docker-compose.yml:.github/compose.ci.yml
+      COMPOSE_ENV_FILES: .env.example
+      COMPOSE_PROFILES: client-bot
+      LAT_ENV_FILE: .env.example
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Build API and three bots
+        run: docker compose build app contractor-bot operator-bot client-bot
+      - name: Test contractor bot without network access
+        run: |
+          docker run --rm --network none \
+            -v "$PWD/bots/contractor_bot/test_bot.py:/bot/contractor_bot/test_bot.py:ro" \
+            lat-ci-contractor-bot python -B -m unittest -v contractor_bot.test_bot
+      - name: Run migrations, seed and check /health with PostgreSQL and Redis
+        run: docker compose up -d --no-build --wait --wait-timeout 120 app
+      - name: Show startup logs on failure
+        if: failure()
+        run: docker compose logs --no-color app postgres redis
+      - name: Remove disposable services and volumes
+        if: always()
+        run: docker compose down --volumes
+      - name: Package the verified images
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        run: |
+          images=()
+          for service in app contractor-bot operator-bot client-bot; do
+            image="lat/$service:$GITHUB_SHA"
+            docker tag "lat-ci-$service" "$image"
+            images+=("$image")
+          done
+          docker save "${images[@]}" | gzip -1 > images.tar.gz
+          sha256sum images.tar.gz > images.tar.gz.sha256
+        shell: bash
+      - name: Deliver images for the version tag
+        if: github.event_name == 'push' && github.ref_type == 'tag'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: lat-linux-amd64-${{ github.sha }}
+          path: |
+            images.tar.gz
+            images.tar.gz.sha256
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 14

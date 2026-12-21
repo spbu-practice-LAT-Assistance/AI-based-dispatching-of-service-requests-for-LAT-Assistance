@@ -4,6 +4,8 @@ from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase
 from unittest.mock import AsyncMock
 
+from sqlalchemy.ext.asyncio import AsyncSession
+
 from _isolated_settings import isolated_settings
 
 T0 = datetime(2026, 12, 9, 12, 0, 0, tzinfo=timezone.utc)
@@ -43,7 +45,7 @@ def make_case(**overrides):
 
 class StartClarificationWaitTest(IsolatedAsyncioTestCase):
     async def test_opens_wait_case_with_deadline_and_context(self):
-        db = AsyncMock()
+        db = AsyncMock(spec=AsyncSession)
         request = make_request()
 
         case = await clarification.start_clarification_wait(
@@ -62,7 +64,7 @@ class StartClarificationWaitTest(IsolatedAsyncioTestCase):
 
 class ProcessPendingTest(IsolatedAsyncioTestCase):
     async def test_starts_wait_for_pending_request(self):
-        db = AsyncMock()
+        db = AsyncMock(spec=AsyncSession)
         request = make_request()
         # Заявки -> [request], случаи уточнений по ним -> [].
         db.scalars.side_effect = [[request], []]
@@ -72,12 +74,12 @@ class ProcessPendingTest(IsolatedAsyncioTestCase):
         db.add.assert_called_once()
 
     async def test_skips_when_nothing_pending(self):
-        db = AsyncMock()
+        db = AsyncMock(spec=AsyncSession)
         db.scalars.return_value = []
 
         started = await clarification.process_pending(db, T0, WAIT_SECONDS)
         self.assertEqual(started, [])
-        db.add.assert_not_awaited()
+        db.add.assert_not_called()
 
     async def test_skips_request_with_closed_case_for_same_revision(self):
         # Оператор закрыл случай кнопкой: повторный пуш по той же ревизии
@@ -88,12 +90,12 @@ class ProcessPendingTest(IsolatedAsyncioTestCase):
             state=SlaCaseState.CLOSED,
             details={"request_revision": request.revision},
         )
-        db = AsyncMock()
+        db = AsyncMock(spec=AsyncSession)
         db.scalars.side_effect = [[request], [case]]
 
         started = await clarification.process_pending(db, T0, WAIT_SECONDS)
         self.assertEqual(started, [])
-        db.add.assert_not_awaited()
+        db.add.assert_not_called()
 
     async def test_starts_again_after_revision_change(self):
         # Заявку дозаполнили и снова распарсили: ревизия новая,
@@ -104,7 +106,7 @@ class ProcessPendingTest(IsolatedAsyncioTestCase):
             state=SlaCaseState.CLOSED,
             details={"request_revision": 3},
         )
-        db = AsyncMock()
+        db = AsyncMock(spec=AsyncSession)
         db.scalars.side_effect = [[request], [case]]
 
         started = await clarification.process_pending(db, T0, WAIT_SECONDS)

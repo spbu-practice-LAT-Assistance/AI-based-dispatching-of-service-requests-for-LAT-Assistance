@@ -21,12 +21,11 @@ import asyncio
 import os
 import uuid
 from datetime import timedelta
-from unittest import IsolatedAsyncioTestCase, skipUnless
+from unittest import skipUnless
 from unittest.mock import AsyncMock, patch
 
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import select, text
-from sqlalchemy.ext.asyncio import async_sessionmaker
 
 import test_request_parse as parse_fixtures
 import test_request_processing as fixtures
@@ -42,7 +41,6 @@ with isolated_settings():
     from main import app
     from models.assignment import Assignment, AssignmentAttempt, AssignmentStatus, AttemptStatus
     from models.contractor import Contractor, ContractorOrder, ContractorRating
-    from models.request import ServiceRequest
     from models.sla_case import SlaCase, SlaCaseState, SlaStage, SlaViolationReason
     from schemas.routing import RoutePlan, RouteStatus
     from services.routing import RoutingService

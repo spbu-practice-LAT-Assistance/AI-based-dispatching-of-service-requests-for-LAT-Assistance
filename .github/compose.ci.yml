@@ -1,0 +1,11 @@
+# Use the built image, with only the seed data mounted. Keep all ports internal.
+services:
+  app:
+    restart: "no"
+    ports: !reset []
+    volumes: !override
+      - ./mock_data:/mock_data:ro
+  postgres:
+    ports: !reset []
+  redis:
+    ports: !reset []
