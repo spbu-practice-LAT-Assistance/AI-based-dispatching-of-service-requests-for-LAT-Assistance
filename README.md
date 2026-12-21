@@ -1,5 +1,7 @@
 # ИИ-диспетчеризация сервисных заявок «ЛАТ Ассистанс»
 
+[![CI/CD для main](https://github.com/spbu-practice-LAT-Assistance/AI-based-dispatching-of-service-requests-for-LAT-Assistance/actions/workflows/ci.yml/badge.svg?branch=main&event=push)](https://github.com/spbu-practice-LAT-Assistance/AI-based-dispatching-of-service-requests-for-LAT-Assistance/actions/workflows/ci.yml)
+
 Командный проект учебной практики СПбГУ по автоматизации приёма обращений за автопомощью, подбора исполнителей и контроля сроков.
 
 ## Профиль MVP
@@ -52,9 +54,12 @@
 
 [GitHub Actions](.github/workflows/ci.yml) запускается для pull request, при отправке изменений в `main` и тегов `v*`. Проверки можно запустить вручную через **Actions → CI/CD → Run workflow**.
 
-1. Ruff проверяет Python, actionlint проверяет workflow, Docker Compose проверяет конфигурацию всех профилей.
+1. Gitleaks ищет секреты в истории проверяемого коммита и скрывает их значения в логах. Ruff проверяет Python, actionlint проверяет workflow, Docker Compose проверяет конфигурацию всех профилей.
 2. Pixi устанавливает зависимости из `app/pixi.lock`. Перед миграциями скрипт сверяет базу, роль, версию и идентификатор одноразового кластера PostgreSQL 16. Пустой набор тестов приложения, ошибки и любые пропуски останавливают сборку.
 3. Docker собирает API и три Telegram-бота. Тесты бота исполнителя работают без сети. Затем Compose запускает собранный API с новой БД и Redis, применяет миграции, загружает синтетические данные и ждёт успешного ответа `/health`. [Настройки CI](.github/compose.ci.yml) отключают публикацию портов и подмену кода в образе.
+4. Trivy проверяет четыре собранных образа. Уязвимости уровня HIGH и CRITICAL с доступным исправлением блокируют проверку и выпуск. Остальные находки этих уровней видны в отчёте.
+
+В сводке запуска **Actions** показаны покрытие строк и ветвей кода и результаты сканирования образов. В **Artifacts** 14 дней доступны HTML и XML с покрытием приложения (`coverage-api`) и бота исполнителя (`coverage-contractor-bot`), а также JSON по каждому образу (`trivy-reports`). Тесты и миграции исключены из расчёта покрытия.
 
 Для локальной проверки используйте `ruff check .` (Ruff 0.17.8), [инструкцию по изолированным тестам приложения](docs/quickstart.md#изолированные-тесты) и [тесты бота](bots/contractor_bot/README.md#тесты). Для полного прогона нужен Linux. Не подключайте тесты к рабочей БД.
 
@@ -65,6 +70,10 @@ sha256sum -c images.tar.gz.sha256 && docker load -i images.tar.gz
 ```
 
 Образы получают имена `lat/app:<SHA>`, `lat/contractor-bot:<SHA>`, `lat/operator-bot:<SHA>` и `lat/client-bot:<SHA>`. Для штатного запуска API нужны PostgreSQL, Redis, настройки окружения и каталог `mock_data` из того же коммита, смонтированный в `/mock_data` только для чтения. Автоматический деплой на сервер не настроен.
+
+### Защита main
+
+Администратор репозитория может один раз импортировать [правила для main](.github/main-ruleset.json) через **Settings → Rules → Rulesets → New ruleset → Import a ruleset**. Перед сохранением проверьте, что выбрана ветка `main` и статус **Active**. После включения правил изменения требуют pull request, одного одобрения и успеха всех трёх проверок GitHub Actions. Принудительная отправка в `main` запрещена. Само добавление JSON в репозиторий правила не включает.
 
 ## Документация
 
