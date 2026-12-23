@@ -1,0 +1,6 @@
+.github/scripts/*.sh text eol=lf
+
+# Evaluation fixtures are verified byte-for-byte, including line endings.
+mock_data/evaluation/*.json text eol=lf
+docs/module1/evaluation-results/**/*.json text eol=lf
+docs/module1/evaluation-preflight/**/*.json text eol=lf

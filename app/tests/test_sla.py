@@ -2,7 +2,9 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 from unittest import IsolatedAsyncioTestCase, TestCase
-from unittest.mock import AsyncMock, patch
+from unittest.mock import AsyncMock
+
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from _isolated_settings import isolated_settings
 
@@ -40,7 +42,7 @@ def make_case(**overrides):
 def db_with_cases(*cases):
     """Заглушка сессии: db.scalars(...) возвращает первый случай из списка."""
     result = SimpleNamespace(first=lambda: cases[0] if cases else None)
-    db = AsyncMock()
+    db = AsyncMock(spec=AsyncSession)
     db.scalars.return_value = result
     return db
 
