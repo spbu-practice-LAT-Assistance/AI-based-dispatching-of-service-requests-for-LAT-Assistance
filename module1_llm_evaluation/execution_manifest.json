@@ -1,0 +1,49 @@
+{
+  "git_sha": "96d4ef707270f35d97253456dc5fbb167f63b4ab",
+  "frozen_manifest_sha256": "070e69ddedc6fb838bd157c03beea60b14390a3a89cb1fe598fb04d3d6581fe2",
+  "corpus_sha256": "98ce24cac990048c38aacc428d10112c4728c099d47bc2d377d592159adca076",
+  "prompt_version": "gigachat_nlp_v3",
+  "configs": {
+    "gigachat": {
+      "model_id": "GigaChat-2",
+      "scope": "GIGACHAT_API_B2B",
+      "response_mode": "schema",
+      "timeout_s": 20.0,
+      "auth": "OAuth Basic/Bearer",
+      "tls_verification": true,
+      "ca_bundle": "user existing Russian Trusted Root CA"
+    },
+    "stable": {
+      "model_id": "stable",
+      "response_mode": "schema",
+      "timeout_s": 60,
+      "shared_min_interval_s": 33
+    },
+    "testing": {
+      "model_id": "testing",
+      "response_mode": "schema",
+      "timeout_s": 60,
+      "shared_min_interval_s": 33
+    }
+  },
+  "python_version": "3.12.16",
+  "dependencies": {
+    "httpx": "0.28.1",
+    "pydantic": "2.14.3",
+    "pydantic-settings": "2.16.2",
+    "sqlalchemy": "2.1.8"
+  },
+  "planned_generations": 120,
+  "cap_per_config": 45,
+  "max_tokens": 2048,
+  "temperature": "provider default",
+  "credentials": "loaded from local .env; no stored values",
+  "request_runner_sha256": "5ef024bcfaed64101b0c0bad2b8a2557796dd141c9ae5033fb8a7ee6ab2cd707",
+  "ai1ab_transport_sha256": "1842999ef4182ae4d896f5717e810a751f8a913bdfc62dcb76b7ef817f85c189",
+  "integration_notes": [
+    "Both AI1AB schema smoke responses were HTTP 200 and structurally valid.",
+    "Synchronous result duration excludes limiter sleep; per-row timestamp is assigned before limiter wait and is not an exact wire timestamp.",
+    "Shared limiter reserves next start 33 seconds from time of each HTTP generation.",
+    "Original per-call journal remains unchanged; detached semantic replay has separate artifact."
+  ]
+}

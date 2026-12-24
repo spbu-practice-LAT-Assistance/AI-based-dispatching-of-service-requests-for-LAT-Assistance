@@ -1,0 +1,76 @@
+{
+  "stable": {
+    "masked": {
+      "counts": {
+        "gold_match": 72,
+        "supports": 15,
+        "insufficient": 9
+      },
+      "semantic_supported": 87,
+      "semantic_scored": 96,
+      "semantic_rate": 0.90625,
+      "all_evidence_rows": 96
+    },
+    "raw_synthetic": {
+      "counts": {
+        "unavailable": 2,
+        "gold_match": 27,
+        "supports": 6,
+        "insufficient": 4
+      },
+      "semantic_supported": 33,
+      "semantic_scored": 37,
+      "semantic_rate": 0.8918918918918919,
+      "all_evidence_rows": 39
+    }
+  },
+  "testing": {
+    "masked": {
+      "counts": {
+        "gold_match": 69,
+        "supports": 9,
+        "insufficient": 1
+      },
+      "semantic_supported": 78,
+      "semantic_scored": 79,
+      "semantic_rate": 0.9873417721518988,
+      "all_evidence_rows": 79
+    },
+    "raw_synthetic": {
+      "counts": {
+        "supports": 3,
+        "gold_match": 13
+      },
+      "semantic_supported": 16,
+      "semantic_scored": 16,
+      "semantic_rate": 1.0,
+      "all_evidence_rows": 16
+    }
+  },
+  "gigachat": {
+    "masked": {
+      "counts": {
+        "unavailable": 14,
+        "gold_match": 25,
+        "supports": 13,
+        "insufficient": 6
+      },
+      "semantic_supported": 38,
+      "semantic_scored": 44,
+      "semantic_rate": 0.8636363636363636,
+      "all_evidence_rows": 58
+    },
+    "raw_synthetic": {
+      "counts": {
+        "unavailable": 3,
+        "gold_match": 11,
+        "supports": 7,
+        "insufficient": 3
+      },
+      "semantic_supported": 18,
+      "semantic_scored": 21,
+      "semantic_rate": 0.8571428571428571,
+      "all_evidence_rows": 24
+    }
+  }
+}
