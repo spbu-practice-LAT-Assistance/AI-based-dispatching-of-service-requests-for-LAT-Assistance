@@ -4,17 +4,19 @@
 закрываем случай через тот же эндпоинт, что кнопка бота, затем проверяем,
 что случай не пересоздаётся.
 
-Запуск: PYTHONPATH=app venv python test_three_escalations.py
+Запуск из корня: python scripts/manual/test_three_escalations.py
+Сценарий пишет в БД из DATABASE_URL. Используйте только тестовый стенд.
 """
 
 import asyncio
 import sys
 import uuid
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import httpx
 
-sys.path.insert(0, "app")
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "app"))
 
 API = "http://127.0.0.1:8000"
 FULL_PAYLOAD = {
