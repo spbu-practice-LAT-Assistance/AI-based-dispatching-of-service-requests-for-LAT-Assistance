@@ -78,7 +78,7 @@ sha256sum -c images.tar.gz.sha256 && docker load -i images.tar.gz
 ## Документация
 
 - [Оставшиеся задачи и критерии приёмки](docs/integration-backlog.md).
-- MS1 · [Архитектура](docs/module1/architecture.md), [REST API](docs/module1/reception-api.md), [нормализация и проверка готовности](docs/module1/normalization-validation.md), [оценка NLP](docs/module1/evaluation-summary.md). Описание границы МС1 → МС2 в этих материалах относится к историческому этапу МС1.
+- MS1 · [Архитектура](docs/module1/architecture.md), [REST API](docs/module1/reception-api.md), [нормализация и проверка готовности](docs/module1/normalization-validation.md), [оценка NLP](docs/module1/evaluation-summary.md), [сравнение LLM и влияние маскирования](docs/module1/llm-evaluation/README.md). Описание границы МС1 → МС2 в этих материалах относится к историческому этапу МС1.
 - MS2 · [Исторический проект контракта МС1 → МС2](docs/module1/module2-handoff.md) и [текущие операции назначения](app/routers/assignments.py).
 - MS3 · [Модель рейтинга](docs/rating-module/README.md).
 - MS4 · [Контракт маршрута и ETA](docs/module4/routing.md).
